@@ -3,7 +3,9 @@
 # Opposite charge distributions are overlaid, with the second charge normalized to the area of the first
 #
 from matplotlib import pyplot as plt
+import numpy as np
 import HistUtil
+import FitFunctions
 
 class PlotNoMat(object):
     # histogram keys written by HistNoMat (saved as /NoMat<key>/<particle name>)
@@ -26,6 +28,7 @@ class PlotNoMat(object):
         # overlay the 2 charges for histogram 'key'.  The first charge is drawn as-is, the others are scaled to its area
         ref = self.H[self.Charges[0]][key]
         refint = HistUtil.integral(ref)
+        drawn = {} # charge -> (line color, scale factor)
         for q in self.Charges:
             h = self.H[q][key]
             hint = HistUtil.integral(h)
@@ -35,7 +38,8 @@ class PlotNoMat(object):
                 label += f" (x{scale:.3g})"
             if hint > 0:
                 label += f", mean={HistUtil.mean(h):.3g}, RMS={HistUtil.RMS(h):.3g}"
-            axis.stairs(h.view()*scale,h.axes[0].edges,label=label)
+            art = axis.stairs(h.view()*scale,h.axes[0].edges,label=label)
+            drawn[q] = (art.get_edgecolor(),scale)
         # title without the leading particle name, as both charges are shown
         title = getattr(ref,'title',"")
         pname = self.ChargeName[self.Charges[0]]
@@ -44,6 +48,33 @@ class PlotNoMat(object):
         axis.set_title(title)
         axis.set_xlabel(ref.axes[0].label)
         axis.legend(loc=legloc,fontsize="small")
+        return drawn
+
+    def FitDSCB(self,key,axis,drawn,textx=0.98,texty=0.86):
+        # fit each charge's (unscaled) histogram to a Double-Sided Crystal Ball, then draw the
+        # fit curve with the same scale and color as the overlaid histogram, and print the parameters
+        dscb = FitFunctions.DSCB()
+        results = {}
+        for q in self.Charges:
+            h = self.H[q][key]
+            if HistUtil.integral(h) <= 0:
+                continue
+            color, scale = drawn[q]
+            try:
+                params, cov = HistUtil.fit(h,dscb)
+            except (RuntimeError,ValueError) as err:
+                print("DSCB fit of",key,self.ChargeName[q],"failed:",err)
+                continue
+            results[q] = (params,cov)
+            edges = h.axes[0].edges
+            x = np.linspace(edges[0],edges[-1],500)
+            axis.plot(x,scale*dscb.fxn(x,*params),color=color,linestyle='--')
+            errs = np.sqrt(np.diag(cov))
+            lines = [f"{self.ChargeName[q]} {dscb.name()}"]
+            lines += [f"{n} = {p:.3g} $\\pm$ {e:.2g}" for n,p,e in zip(dscb.pname[1:],params[1:],errs[1:])]
+            axis.text(textx,texty,"\n".join(lines),transform=axis.transAxes,ha="right",va="top",fontsize="small",color=color)
+            texty -= 0.04*(len(lines)+0.5)
+        return results
 
     def PlotQuality(self):
         fig, axs = plt.subplots(2,3,layout='constrained', figsize=(15,10))
@@ -59,8 +90,9 @@ class PlotNoMat(object):
 
     def PlotDeltaMomentum(self):
         fig, (upDMom, dnDMom) = plt.subplots(1,2,layout='constrained', figsize=(10,5))
-        self.Overlay("UpDeltaMom",upDMom,legloc="upper left")
-        self.Overlay("DnDeltaMom",dnDMom,legloc="upper left")
+        for key,axis in [("UpDeltaMom",upDMom),("DnDeltaMom",dnDMom)]:
+            drawn = self.Overlay(key,axis,legloc="upper left")
+            self.FitDSCB(key,axis,drawn)
 
     def PlotMomRes(self):
         fig, (upMomRes, dnMomRes) = plt.subplots(1,2,layout='constrained', figsize=(10,5))

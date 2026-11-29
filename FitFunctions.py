@@ -80,3 +80,32 @@ def fxn_NegCrystalBall(x, amp, beta, m, loc, scale):
     pars = np.array([beta, m, loc, scale])
     return amp*crystalball.pdf(-x,*pars)
 
+
+class DSCB:
+    """ Double-Sided Crystal Ball fit: amplitude times the unit-normalized fxn_DSCB """
+    def __init__(self):
+        self.pname = ["Amplitude","Mean","Sigma","AlphaL","NL","AlphaR","NR"]
+    def name(self):
+        return "DSCB"
+    def fxn(self, x, amp, mu, sigma, alphal, nl, alphar, nr):
+        return amp*fxn_DSCB(np.asarray(x,dtype=float), mu, sigma, alphal, nl, alphar, nr)
+    def init(self,hist):
+        mu_0 = HistUtil.max_x(hist)
+        sigma_0 = max(HistUtil.FWHM(hist)/2.355,HistUtil.bin_width(hist))
+        amp_0 = HistUtil.integral(hist)*HistUtil.bin_width(hist)
+        return np.array([amp_0, mu_0, sigma_0, 1.5, 3.0, 1.5, 3.0]) # initial parameters
+    def bounds(self,hist):
+        edges = hist.axes[0].edges
+        # alphas positive, power-law exponents > 1 (required for normalization), sigma positive
+        lower = [0.0, edges[0], 1.0e-3*HistUtil.bin_width(hist), 0.05, 1.01, 0.05, 1.01]
+        upper = [np.inf, edges[-1], edges[-1]-edges[0], 10.0, 100.0, 10.0, 100.0]
+        return (lower,upper)
+    def fit(self,hist,xrange=[0,-1],verbose=False) :
+        iparams = self.init(hist)
+        if verbose:
+            print("Initial parameters",iparams)
+        binmid,binval,binerr = HistUtil.fit_arrays(hist,xrange)
+        oparams, cov = curve_fit(f=self.fxn,xdata=binmid,ydata=binval,sigma=binerr,absolute_sigma=True,p0=iparams,bounds=self.bounds(hist),maxfev=20000)
+        if verbose:
+            print("Optimized parameters",oparams)
+        return oparams,cov,binmid
