@@ -25,7 +25,7 @@ class HistNoMat(object):
         self.MinFitCon = 1.0e-6
         self.MaxDeltaT = 5.0 # nsec
         self.MomRange = momrange
-        self.MinTQ = 0.2 # ANN output
+        self.MinTQ = 0.0
         # Surface Ids
         self.SID = sid
         self.CompName = SID.SurfaceName(sid)
@@ -48,26 +48,26 @@ class HistNoMat(object):
             pn = self.ChargeName[q]
             h = {}
             # fit quality
-            h["UpTQ"] = HistUtil.new_hist(name="NoMatUpTQ",bins=100,range=[0.0,1.0],label=pn,title="Up Track Quality, No Material",xlabel="ANN Result")
-            h["DnTQ"] = HistUtil.new_hist(name="NoMatDnTQ",bins=100,range=[0.0,1.0],label=pn,title="Down Track Quality, No Material",xlabel="ANN Result")
-            h["UpFitCon"] = HistUtil.new_hist(name="NoMatUpFitCon",bins=100,range=[0.0,1.0],label=pn,title="Up Fit Consistency, No Material",xlabel="Fit Consistency")
-            h["DnFitCon"] = HistUtil.new_hist(name="NoMatDnFitCon",bins=100,range=[0.0,1.0],label=pn,title="Down Fit Consistency, No Material",xlabel="Fit Consistency")
-            h["UpNHits"] = HistUtil.new_hist(name="NoMatUpNHits",bins=100,range=nhitrange,label=pn,title="Up Fit N Hits, No Material",xlabel="N Hits")
-            h["DnNHits"] = HistUtil.new_hist(name="NoMatDnNHits",bins=100,range=nhitrange,label=pn,title="Down Fit N Hits, No Material",xlabel="N Hits")
+            h["UpTQ"] = HistUtil.new_hist(name="UpTQ",bins=100,range=[0.0,1.0],label=pn,title="Up Track Quality",xlabel="ANN Result")
+            h["DnTQ"] = HistUtil.new_hist(name="DnTQ",bins=100,range=[0.0,1.0],label=pn,title="Down Track Quality",xlabel="ANN Result")
+            h["UpFitCon"] = HistUtil.new_hist(name="UpFitCon",bins=100,range=[0.0,1.0],label=pn,title="Up Fit Consistency",xlabel="Fit Consistency")
+            h["DnFitCon"] = HistUtil.new_hist(name="DnFitCon",bins=100,range=[0.0,1.0],label=pn,title="Down Fit Consistency",xlabel="Fit Consistency")
+            h["UpNHits"] = HistUtil.new_hist(name="UpNHits",bins=100,range=nhitrange,label=pn,title="Up Fit N Hits",xlabel="N Hits")
+            h["DnNHits"] = HistUtil.new_hist(name="DnNHits",bins=100,range=nhitrange,label=pn,title="Down Fit N Hits",xlabel="N Hits")
             # momentum
-            h["DnMom"] = HistUtil.new_hist(name="NoMatDnMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Downstream Momentum at "+self.CompName+", No Material")
-            h["UpMom"] = HistUtil.new_hist(name="NoMatUpMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Upstream Momentum at "+self.CompName+", No Material")
+            h["DnMom"] = HistUtil.new_hist(name="DnMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Downstream Momentum at "+self.CompName+"")
+            h["UpMom"] = HistUtil.new_hist(name="UpMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Upstream Momentum at "+self.CompName+"")
             # momentum difference
-            h["DnDeltaMom"] = HistUtil.new_hist(name="NoMatDnDeltaMom",label=pn,bins=nDeltaMomBins,range=deltaMomRange,xlabel="Downstream - Upstream Momentum (MeV)",title=pn+" Downstream $\\Delta$ Momentum at "+self.CompName+", No Material")
-            h["UpDeltaMom"] = HistUtil.new_hist(name="NoMatUpDeltaMom",label=pn,bins=nDeltaMomBins,range=deltaMomRange,xlabel="Downstream - Upstream Momentum (MeV)",title=pn+" Upstream $\\Delta$ Momentum at "+self.CompName+", No Material")
+            h["DnDeltaMom"] = HistUtil.new_hist(name="DnDeltaMom",label=pn,bins=nDeltaMomBins,range=deltaMomRange,xlabel="Downstream - Upstream Momentum (MeV)",title=pn+" Downstream $\\Delta$ Momentum at "+self.CompName+"")
+            h["UpDeltaMom"] = HistUtil.new_hist(name="UpDeltaMom",label=pn,bins=nDeltaMomBins,range=deltaMomRange,xlabel="Downstream - Upstream Momentum (MeV)",title=pn+" Upstream $\\Delta$ Momentum at "+self.CompName+"")
             # upstream material effect
-            h["UpMatFit"] = HistUtil.new_hist(name="NoMatUpMatFit",label=pn,bins=nUpMatBins,range=upMatRange,xlabel="$\\Delta$ Momentum (MeV)",title=pn+" Upstream Material $\\Delta$ P (NoMat) Fit")
+            h["UpMatFit"] = HistUtil.new_hist(name="UpMatFit",label=pn,bins=nUpMatBins,range=upMatRange,xlabel="Downstream Fit - Upstream Fit P @ TT_Front (MeV)",title=pn+" Upstream Material $\\Delta$ P @ TT_Front (NoMat)")
             # resolution
-            h["UpMomRes"] = HistUtil.new_hist(name="NoMatUpMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Upstream Track Momentum Resolution at "+self.CompName+", No Material")
-            h["DnMomRes"] = HistUtil.new_hist(name="NoMatDnMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Downstream Track Momentum Resolution at "+self.CompName+", No Material")
+            h["UpMomRes"] = HistUtil.new_hist(name="UpMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Upstream Track Momentum Resolution at "+self.CompName+"")
+            h["DnMomRes"] = HistUtil.new_hist(name="DnMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Downstream Track Momentum Resolution at "+self.CompName+"")
             # time differences
-            h["DnDeltaTime"] = HistUtil.new_hist(name="NoMatDnDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Downstream-going $\\Delta$ Time at "+self.CompName+", No Material")
-            h["UpDeltaTime"] = HistUtil.new_hist(name="NoMatUpDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Upstream-going $\\Delta$ Time at "+self.CompName+", No Material")
+            h["DnDeltaTime"] = HistUtil.new_hist(name="DnDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Downstream-going $\\Delta$ Time at "+self.CompName+"")
+            h["UpDeltaTime"] = HistUtil.new_hist(name="UpDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Upstream-going $\\Delta$ Time at "+self.CompName+"")
             self.H[q] = h
 
     def Print(self):
@@ -172,8 +172,13 @@ class HistNoMat(object):
                 dnupMom = dnSegs[dnupseg & sel].mom.magnitude()
                 self.fill(h["UpMom"],updnMom)
                 self.fill(h["DnMom"],dndnMom)
-                self.fill(h["DnDeltaMom"],dndnMom - updnMom)
-                self.fill(h["UpDeltaMom"],dnupMom - upupMom)
+                # make sure to cut symmetrically on momentum
+                upSumMom = dndnMom + updnMom
+                dnSumMom = dnupMom + upupMom
+                goodUpMom = (upSumMom > 2*self.MomRange[0]) & (upSumMom < 2*self.MomRange[1])
+                goodDnMom = (dnSumMom > 2*self.MomRange[0]) & (upSumMom < 2*self.MomRange[1])
+                self.fill(h["DnDeltaMom"],dndnMom[goodDnMom] - updnMom[goodDnMom])
+                self.fill(h["UpDeltaMom"],dnupMom[goodUpMom] - upupMom[goodUpMom])
                 # upstream material effect
                 self.fill(h["UpMatFit"],dndnMom - upupMom)
                 # MC truth

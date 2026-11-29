@@ -20,7 +20,7 @@ class PlotNoMat(object):
         self.ChargeName = { -1:PDGNames[abs(pdg)], 1:PDGNames[-abs(pdg)] }
         self.H = {}
         for q in self.Charges:
-            self.H[q] = { key : HistUtil.load_hist(name="NoMat"+key,label=self.ChargeName[q],file=savefile) for key in self.Keys }
+            self.H[q] = { key : HistUtil.load_hist(key,label=self.ChargeName[q],file=savefile) for key in self.Keys }
 
     def Overlay(self,key,axis,legloc="upper right"):
         # overlay the 2 charges for histogram 'key'.  The first charge is drawn as-is, the others are scaled to its area
@@ -68,9 +68,8 @@ class PlotNoMat(object):
         self.Overlay("DnMomRes",dnMomRes)
 
     def PlotUpstreamMat(self):
-        fig, axs = plt.subplots(2,2,layout='constrained', figsize=(10,10))
-        for key,axis in zip(["UpMatFit"],axs.flat):
-            self.Overlay(key,axis,legloc="upper left")
+        fig, axs = plt.subplots(1,1,layout='constrained', figsize=(5,5))
+        self.Overlay("UpMatFit",axs,legloc="upper left")
 
     def PlotTime(self):
         fig, (upTime, dnTime) = plt.subplots(1,2,layout='constrained', figsize=(10,5))
