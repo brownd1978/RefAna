@@ -15,6 +15,8 @@ class PlotReflections(object):
         self.HDnFitCon = HistUtil.load_hist(name="HDnFitCon",label="Down FitCon",file=savefile)
         self.HUpNHits = HistUtil.load_hist(name="HUpNHits",label="Up NActive",file=savefile)
         self.HDnNHits = HistUtil.load_hist(name="HDnNHits",label="Down NActive",file=savefile)
+        self.HUpNStraws = HistUtil.load_hist(name="HUpNStraws",label="Up NStraws",file=savefile)
+        self.HDnNStraws = HistUtil.load_hist(name="HDnNStraws",label="Down NStraws",file=savefile)
 
         self.HNST = HistUtil.load_hist(name="NInter",label="All ST",file=savefile)
         self.HNIPA = HistUtil.load_hist(name="NInter",label="All IPA",file=savefile)
@@ -55,10 +57,13 @@ class PlotReflections(object):
 
 
     def PlotQuality(self):
-        fig, (anhit,afc,atq) = plt.subplots(1,3,layout='constrained', figsize=(15,5))
+        fig, (anhit,anstraw,afc,atq) = plt.subplots(1,4,layout='constrained', figsize=(20,5))
         upnhit = HistUtil.plot(self.HUpNHits,anhit)
         dnnhit = HistUtil.plot(self.HDnNHits,anhit)
         anhit.legend(loc="upper right")
+        upnstraw = HistUtil.plot(self.HUpNStraws,anstraw)
+        dnnstraw = HistUtil.plot(self.HDnNStraws,anstraw)
+        anstraw.legend(loc="upper right")
         upfc = HistUtil.plot(self.HUpFitCon,afc)
         dnfc = HistUtil.plot(self.HDnFitCon,afc)
         afc.legend(loc="upper right")

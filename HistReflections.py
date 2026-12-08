@@ -33,8 +33,13 @@ class HistReflections(object):
         self.HDnTQ = HistUtil.new_hist(name="HDnTQ",bins=100,range=[0.0,1.0],label="Down TrkQual",title="Track Quality",xlabel="ANN Result")
         self.HUpFitCon = HistUtil.new_hist(name="HUpFitCon",bins=100,range=[0.0,1.0],label="Up FitCon",title="Fit Consistency",xlabel="")
         self.HDnFitCon = HistUtil.new_hist(name="HDnFitCon",bins=100,range=[0.0,1.0],label="Down FitCon",title="Fit Consistency",xlabel="")
+        # counts
         self.HUpNHits = HistUtil.new_hist(name="HUpNHits",bins=100,range=[0.5,100.5],label="Up NActive",title="Fit N Hits",xlabel="N Hits")
         self.HDnNHits = HistUtil.new_hist(name="HDnNHits",bins=100,range=[0.5,100.5],label="Down NActive",title="Fit N Hits",xlabel="N Hits")
+        self.HUpMCNHits = HistUtil.new_hist(name="HUpMCNHits",bins=100,range=[0.5,100.5],label="Up N MC Primary",title="MC N Hits",xlabel="N Hits")
+        self.HDnMCNHits = HistUtil.new_hist(name="HDnMCNHits",bins=100,range=[0.5,100.5],label="Down N MC Primarys",title="MC N Hits",xlabel="N Hits")
+        self.HUpNStraws = HistUtil.new_hist(name="HUpNStraws",bins=100,range=[0.5,100.5],label="Up NStraws",title="Fit N Straws",xlabel="N Straws")
+        self.HDnNStraws = HistUtil.new_hist(name="HDnNStraws",bins=100,range=[0.5,100.5],label="Down NStraws",title="Fit N Straws",xlabel="N Straws")
 
         # intersection histograms
         nNMatBins = 31
@@ -115,6 +120,7 @@ class HistReflections(object):
             ibatch = ibatch+1
             segs = batch['trksegs'] # track fit samples
             nhits = batch['trk.nactive']  # track N hits
+            nstraws = batch['trk.nmatactive']  # track N active straws
             fitcon = batch['trk.fitcon']  # track fit consistency
             trkQual = batch['trkqual.result']  # track fit quality
             # Separate by upstream, downstream track
@@ -124,6 +130,8 @@ class HistReflections(object):
             dnFitCon = fitcon[:,1]
             upNhits = nhits[:,0]
             dnNhits = nhits[:,1]
+            upNstraws = nstraws[:,0]
+            dnNstraws = nstraws[:,1]
             upTQ = trkQual[:,0]
             dnTQ = trkQual[:,1]
             # MC
@@ -211,6 +219,8 @@ class HistReflections(object):
             self.HDnFitCon.fill(np.array(dnFitCon[hasTgtInt]))
             self.HUpNHits.fill(np.array(upNhits[hasTgtInt]))
             self.HDnNHits.fill(np.array(dnNhits[hasTgtInt]))
+            self.HUpNStraws.fill(np.array(upNstraws[hasTgtInt]))
+            self.HDnNStraws.fill(np.array(dnNstraws[hasTgtInt]))
             self.HUpTQ.fill(np.array(upTQ[hasTgtInt]))
             self.HDnTQ.fill(np.array(dnTQ[hasTgtInt]))
 
@@ -299,6 +309,8 @@ class HistReflections(object):
         with h5py.File(savefile, 'w') as hdf5file:
             HistUtil.save_hist(self.HUpNHits,hdf5file)
             HistUtil.save_hist(self.HDnNHits,hdf5file)
+            HistUtil.save_hist(self.HUpNStraws,hdf5file)
+            HistUtil.save_hist(self.HDnNStraws,hdf5file)
             HistUtil.save_hist(self.HUpFitCon,hdf5file)
             HistUtil.save_hist(self.HDnFitCon,hdf5file)
             HistUtil.save_hist(self.HUpTQ,hdf5file)

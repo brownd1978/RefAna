@@ -54,6 +54,8 @@ class HistNoMat(object):
             h["DnFitCon"] = HistUtil.new_hist(name="DnFitCon",bins=100,range=[0.0,1.0],label=pn,title="Down Fit Consistency",xlabel="Fit Consistency")
             h["UpNHits"] = HistUtil.new_hist(name="UpNHits",bins=100,range=nhitrange,label=pn,title="Up Fit N Hits",xlabel="N Hits")
             h["DnNHits"] = HistUtil.new_hist(name="DnNHits",bins=100,range=nhitrange,label=pn,title="Down Fit N Hits",xlabel="N Hits")
+            h["UpNStraws"] = HistUtil.new_hist(name="UpNStraws",bins=100,range=nhitrange,label=pn,title="Up Fit N Straws",xlabel="N Straws")
+            h["DnNStraws"] = HistUtil.new_hist(name="DnNStraws",bins=100,range=nhitrange,label=pn,title="Down Fit N Straws",xlabel="N Straws")
             # momentum
             h["DnMom"] = HistUtil.new_hist(name="DnMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Downstream Momentum at "+self.CompName+"")
             h["UpMom"] = HistUtil.new_hist(name="UpMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Upstream Momentum at "+self.CompName+"")
@@ -94,6 +96,7 @@ class HistNoMat(object):
             ibatch = ibatch+1
             segs = batch['trksegs'] # track fit samples
             nhits = batch['trk.nactive']  # track N hits
+            nstraws = batch['trk.nmatactive']  # track N straws
             fitcon = batch['trk.fitcon']  # track fit consistency
             fitpdg = batch['trk.pdg']  # track fit particle PDG code
             trkQual = batch['trkqual.result']  # track fit quality
@@ -104,6 +107,8 @@ class HistNoMat(object):
             dnFitCon = fitcon[:,1]
             upNhits = nhits[:,0]
             dnNhits = nhits[:,1]
+            upNstraws = nstraws[:,0]
+            dnNstraws = nstraws[:,1]
             upTQ = trkQual[:,0]
             dnTQ = trkQual[:,1]
             upPDG = fitpdg[:,0]
@@ -163,6 +168,8 @@ class HistNoMat(object):
                 self.fill(h["DnFitCon"],dnFitCon[sel])
                 self.fill(h["UpNHits"],upNhits[sel])
                 self.fill(h["DnNHits"],dnNhits[sel])
+                self.fill(h["UpNStraws"],upNstraws[sel])
+                self.fill(h["DnNStraws"],dnNstraws[sel])
                 self.fill(h["UpTQ"],upTQ[sel])
                 self.fill(h["DnTQ"],dnTQ[sel])
                 # momentum

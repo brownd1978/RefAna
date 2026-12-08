@@ -9,7 +9,7 @@ import FitFunctions
 
 class PlotNoMat(object):
     # histogram keys written by HistNoMat (saved as /NoMat<key>/<particle name>)
-    Keys = ["UpTQ","DnTQ","UpFitCon","DnFitCon","UpNHits","DnNHits",
+    Keys = ["UpTQ","DnTQ","UpFitCon","DnFitCon","UpNHits","DnNHits","UpNStraws","DnNStraws",
             "UpMom","DnMom","UpDeltaMom","DnDeltaMom",
             "UpMatFit",
             "UpMomRes","DnMomRes","UpDeltaTime","DnDeltaTime"]
@@ -77,11 +77,12 @@ class PlotNoMat(object):
         return results
 
     def PlotQuality(self):
-        fig, axs = plt.subplots(2,3,layout='constrained', figsize=(15,10))
+        fig, axs = plt.subplots(2,4,layout='constrained', figsize=(20,10))
         for irow,ud in enumerate(["Up","Dn"]):
             self.Overlay(ud+"NHits",axs[irow,0])
-            self.Overlay(ud+"FitCon",axs[irow,1])
-            self.Overlay(ud+"TQ",axs[irow,2],legloc="upper left")
+            self.Overlay(ud+"NStraws",axs[irow,1])
+            self.Overlay(ud+"FitCon",axs[irow,2])
+            self.Overlay(ud+"TQ",axs[irow,3],legloc="upper left")
 
     def PlotMomentum(self):
         fig, (upMom, dnMom) = plt.subplots(1,2,layout='constrained', figsize=(10,5))
