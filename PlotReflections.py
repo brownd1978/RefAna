@@ -1,6 +1,7 @@
 #
 # plot histograms of reflecting particles
 #
+import os
 from matplotlib import pyplot as plt
 import HistUtil
 import math
@@ -9,6 +10,7 @@ from scipy.optimize import curve_fit
 
 class PlotReflections(object):
     def __init__(self,savefile):
+        self.SaveFile = savefile
         self.HUpTQ = HistUtil.load_hist(name="HUpTQ",label="Up TrkQual",file=savefile)
         self.HDnTQ = HistUtil.load_hist(name="HDnTQ",label="Down TrkQual",file=savefile)
         self.HUpFitCon = HistUtil.load_hist(name="HUpFitCon",label="Up FitCon",file=savefile)
@@ -136,3 +138,21 @@ class PlotReflections(object):
         updtime = HistUtil.plot(self.HupDeltaTime,deltaTime)
         dndtime = HistUtil.plot(self.HdnDeltaTime,deltaTime)
         deltaTime.legend(loc="upper right")
+
+    def PlotAll(self):
+        self.PlotQuality()
+        self.PlotIntersections()
+        self.PlotMomentum()
+        self.PlotDeltaMomentum()
+        self.PlotMomentum()
+        self.PlotDeltaMomentum()
+        self.PlotMomRes()
+        self.PlotUpstreamMat()
+        self.PlotTime()
+
+    def SavePlots(self,rootdir,dirname=None):
+        # save the output of all Plot* functions as .png files in rootdir/dirname.
+        # dirname defaults to the name of the histogram file, without extension
+        if dirname is None:
+            dirname = os.path.splitext(os.path.basename(self.SaveFile))[0]
+        return HistUtil.save_plots(self,rootdir,dirname)

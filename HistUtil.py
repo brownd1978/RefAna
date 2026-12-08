@@ -150,3 +150,26 @@ def fit(h,fitobj,xrange=[0,-1],verbose=False,subplot=None):
             yval = ymax - 0.05*(1+ipar)
             subplot.text(edges[-1], yval, f"{fitobj.pname[ipar]} = {params[ipar]:.3f}",transform=subplot.get_xaxis_transform(),ha="right" )
     return params, pcov
+
+def save_plots(plotter,rootdir,dirname,verbose=True):
+    # run every Plot* method of 'plotter' (except PlotAll) and save each figure it makes as
+    # rootdir/dirname/<method>.png (<method>_<i>.png if a method makes more than 1 figure).
+    # The figures are closed after saving.  Returns the output directory
+    import os
+    from matplotlib import pyplot as plt
+    outdir = os.path.join(rootdir,dirname)
+    os.makedirs(outdir,exist_ok=True)
+    methods = [m for m in dir(plotter) if m.startswith("Plot") and m != "PlotAll" and callable(getattr(plotter,m))]
+    for method in methods:
+        before = set(plt.get_fignums())
+        getattr(plotter,method)()
+        newfigs = [n for n in plt.get_fignums() if n not in before]
+        for i,n in enumerate(newfigs):
+            suffix = f"_{i}" if len(newfigs) > 1 else ""
+            pngfile = os.path.join(outdir,method+suffix+".png")
+            fig = plt.figure(n)
+            fig.savefig(pngfile)
+            plt.close(fig)
+            if verbose:
+                print("Saved",pngfile)
+    return outdir

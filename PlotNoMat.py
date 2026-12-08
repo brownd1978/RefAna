@@ -2,6 +2,7 @@
 # plot histograms of reflecting particles with no material intersections, made by HistNoMat.
 # Opposite charge distributions are overlaid, with the second charge normalized to the area of the first
 #
+import os
 from matplotlib import pyplot as plt
 import numpy as np
 import HistUtil
@@ -15,6 +16,7 @@ class PlotNoMat(object):
             "UpMomRes","DnMomRes","UpDeltaTime","DnDeltaTime"]
 
     def __init__(self,savefile,pdg=11):
+        self.SaveFile = savefile
         # particle type: absolute PDG code (11=electron, 13=muon).  Must match what was given to HistNoMat
         PDGNames = {-13:"$\\mu^+$",-11:"$e^+$",11:"$e^-$",13:"$\\mu^-$"}
         # charge -> PDG code; for leptons a positive PDG code means negative charge
@@ -116,3 +118,10 @@ class PlotNoMat(object):
         self.PlotMomRes()
         self.PlotUpstreamMat()
         self.PlotTime()
+
+    def SavePlots(self,rootdir,dirname=None):
+        # save the output of all Plot* functions as .png files in rootdir/dirname.
+        # dirname defaults to the name of the histogram file, without extension
+        if dirname is None:
+            dirname = os.path.splitext(os.path.basename(self.SaveFile))[0]
+        return HistUtil.save_plots(self,rootdir,dirname)
