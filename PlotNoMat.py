@@ -25,6 +25,12 @@ class PlotNoMat(object):
         self.H = {}
         for q in self.Charges:
             self.H[q] = { key : HistUtil.load_hist(key,label=self.ChargeName[q],file=savefile) for key in self.Keys }
+            # momentum pulls are optional, as files made before they were added don't have them
+            for key in ["UpMomPull","DnMomPull"]:
+                try:
+                    self.H[q][key] = HistUtil.load_hist(key,label=self.ChargeName[q],file=savefile)
+                except KeyError:
+                    pass
 
     def Overlay(self,key,axis,legloc="upper right"):
         # overlay the 2 charges for histogram 'key'.  The first charge is drawn as-is, the others are scaled to its area
@@ -102,6 +108,16 @@ class PlotNoMat(object):
         self.Overlay("UpMomRes",upMomRes)
         self.Overlay("DnMomRes",dnMomRes)
 
+    def PlotMomPull(self):
+        # momentum pull ((reco-MC)/fit error) at the comparison surface, with DSCB fits for each charge
+        if any(key not in self.H[q] for q in self.Charges for key in ["UpMomPull","DnMomPull"]):
+            print("No momentum pull histograms in",self.SaveFile,": rerun HistNoMat to make them")
+            return
+        fig, (upPull, dnPull) = plt.subplots(1,2,layout='constrained', figsize=(10,5))
+        for key,axis in [("UpMomPull",upPull),("DnMomPull",dnPull)]:
+            drawn = self.Overlay(key,axis,legloc="upper left")
+            self.FitDSCB(key,axis,drawn)
+
     def PlotUpstreamMat(self):
         fig, axs = plt.subplots(1,1,layout='constrained', figsize=(5,5))
         self.Overlay("UpMatFit",axs,legloc="upper left")
@@ -116,6 +132,7 @@ class PlotNoMat(object):
         self.PlotMomentum()
         self.PlotDeltaMomentum()
         self.PlotMomRes()
+        self.PlotMomPull()
         self.PlotUpstreamMat()
         self.PlotTime()
 

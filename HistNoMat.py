@@ -37,6 +37,8 @@ class HistNoMat(object):
         deltaMomRange=(-10,5)
         nMomResBins = 150
         momResRange=(-3,3)
+        nMomPullBins = 160
+        momPullRange=(-8,8)
         nDeltaTimeBins = 100
         deltaTimeRange = [-8,8]
         nUpMatBins = 100
@@ -67,6 +69,9 @@ class HistNoMat(object):
             # resolution
             h["UpMomRes"] = HistUtil.new_hist(name="UpMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Upstream Track Momentum Resolution at "+self.CompName+"")
             h["DnMomRes"] = HistUtil.new_hist(name="DnMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Downstream Track Momentum Resolution at "+self.CompName+"")
+            # pull
+            h["UpMomPull"] = HistUtil.new_hist(name="UpMomPull",label=pn,bins=nMomPullBins,range=momPullRange,xlabel="(Reco-MC)/$\\sigma_{P}$",title=pn+" Upstream Track Momentum Pull at "+self.CompName+"")
+            h["DnMomPull"] = HistUtil.new_hist(name="DnMomPull",label=pn,bins=nMomPullBins,range=momPullRange,xlabel="(Reco-MC)/$\\sigma_{P}$",title=pn+" Downstream Track Momentum Pull at "+self.CompName+"")
             # time differences
             h["DnDeltaTime"] = HistUtil.new_hist(name="DnDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Downstream-going $\\Delta$ Time at "+self.CompName+"")
             h["UpDeltaTime"] = HistUtil.new_hist(name="UpDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Upstream-going $\\Delta$ Time at "+self.CompName+"")
@@ -180,10 +185,10 @@ class HistNoMat(object):
                 self.fill(h["UpMom"],updnMom)
                 self.fill(h["DnMom"],dndnMom)
                 # make sure to cut symmetrically on momentum
-                upSumMom = dndnMom + updnMom
-                dnSumMom = dnupMom + upupMom
+                dnSumMom = dndnMom + updnMom # downstream-going crossing, both fits
+                upSumMom = dnupMom + upupMom # upstream-going crossing, both fits
+                goodDnMom = (dnSumMom > 2*self.MomRange[0]) & (dnSumMom < 2*self.MomRange[1])
                 goodUpMom = (upSumMom > 2*self.MomRange[0]) & (upSumMom < 2*self.MomRange[1])
-                goodDnMom = (dnSumMom > 2*self.MomRange[0]) & (upSumMom < 2*self.MomRange[1])
                 self.fill(h["DnDeltaMom"],dndnMom[goodDnMom] - updnMom[goodDnMom])
                 self.fill(h["UpDeltaMom"],dnupMom[goodUpMom] - upupMom[goodUpMom])
                 # upstream material effect
@@ -200,6 +205,11 @@ class HistNoMat(object):
                 # resolution
                 self.fill(h["UpMomRes"],upupMom[upupGoodMC] - upupMomMC[upupGoodMC])
                 self.fill(h["DnMomRes"],dndnMom[dndnGoodMC] - dndnMomMC[dndnGoodMC])
+                # pull: resolution divided by the fit momentum error
+                upupMomErr = upSegs[upupseg & sel].momerr
+                dndnMomErr = dnSegs[dndnseg & sel].momerr
+                self.fill(h["UpMomPull"],(upupMom[upupGoodMC] - upupMomMC[upupGoodMC])/upupMomErr[upupGoodMC])
+                self.fill(h["DnMomPull"],(dndnMom[dndnGoodMC] - dndnMomMC[dndnGoodMC])/dndnMomErr[dndnGoodMC])
 
         print("\nFrom", NEvent,"total events found", NGood, "with good reco,", NMatch,"matching reflections,", NNoMat, "with no material, and final selections",
               ", ".join(f"{NFinal[q]} {self.ChargeName[q]}" for q in self.Charges))

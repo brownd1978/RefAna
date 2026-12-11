@@ -53,6 +53,12 @@ class PlotReflections(object):
         #
         self.HUpMomRes = HistUtil.load_hist(name="UpMomRes",label="All",file=savefile)
         self.HDnMomRes = HistUtil.load_hist(name="DnMomRes",label="All",file=savefile)
+        # momentum pulls are optional, as files made before they were added don't have them
+        try:
+            self.HUpMomPull = HistUtil.load_hist(name="UpMomPull",label="All",file=savefile)
+            self.HDnMomPull = HistUtil.load_hist(name="DnMomPull",label="All",file=savefile)
+        except KeyError:
+            self.HUpMomPull = self.HDnMomPull = None
         #
         self.HupDeltaTime = HistUtil.load_hist(name="DeltaTime",label="Upstream",file=savefile)
         self.HdnDeltaTime = HistUtil.load_hist(name="DeltaTime",label="Downstream",file=savefile)
@@ -115,6 +121,17 @@ class PlotReflections(object):
         HistUtil.fit(self.HUpMomRes,RCB,subplot=upMomRes)
         upMomRes.legend(loc="upper right")
 
+    def PlotMomPull(self):
+        # momentum pull ((reco-MC)/fit error) at the comparison surface, with DSCB fits
+        if self.HUpMomPull is None:
+            print("No momentum pull histograms in",self.SaveFile,": rerun HistReflections to make them")
+            return
+        fig, (upPull, dnPull) = plt.subplots(1,2,layout='constrained', figsize=(10,5))
+        for h,axis in [(self.HUpMomPull,upPull),(self.HDnMomPull,dnPull)]:
+            HistUtil.plot(h,axis)
+            HistUtil.fit(h,FitFunctions.DSCB(),subplot=axis)
+            axis.legend(loc="upper left")
+
     def PlotUpstreamMat(self):
         fig, (all, tgt, nomat) = plt.subplots(1,3,layout='constrained', figsize=(15,5))
         upxtrapdmom = HistUtil.plot(self.HUpMatUpExtrap,all)
@@ -147,6 +164,7 @@ class PlotReflections(object):
         self.PlotMomentum()
         self.PlotDeltaMomentum()
         self.PlotMomRes()
+        self.PlotMomPull()
         self.PlotUpstreamMat()
         self.PlotTime()
 

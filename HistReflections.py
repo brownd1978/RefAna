@@ -28,26 +28,28 @@ class HistReflections(object):
         # Surface Ids
         self.SID = sid
         self.CompName = SID.SurfaceName(sid)
+        # histograms are stored in a dictionary keyed by histogram name.
+        # The saved name/label (used by PlotReflections) is set separately in new_hist
+        self.H = {}
+        h = self.H
         # fit quality histograms
-        self.HUpTQ = HistUtil.new_hist(name="HUpTQ",bins=100,range=[0.0,1.0],label="Up TrkQual",title="Track Quality",xlabel="ANN Result")
-        self.HDnTQ = HistUtil.new_hist(name="HDnTQ",bins=100,range=[0.0,1.0],label="Down TrkQual",title="Track Quality",xlabel="ANN Result")
-        self.HUpFitCon = HistUtil.new_hist(name="HUpFitCon",bins=100,range=[0.0,1.0],label="Up FitCon",title="Fit Consistency",xlabel="")
-        self.HDnFitCon = HistUtil.new_hist(name="HDnFitCon",bins=100,range=[0.0,1.0],label="Down FitCon",title="Fit Consistency",xlabel="")
+        h["UpTQ"] = HistUtil.new_hist(name="HUpTQ",bins=100,range=[0.0,1.0],label="Up TrkQual",title=self.PDGName+" Track Quality",xlabel="ANN Result")
+        h["DnTQ"] = HistUtil.new_hist(name="HDnTQ",bins=100,range=[0.0,1.0],label="Down TrkQual",title=self.PDGName+" Track Quality",xlabel="ANN Result")
+        h["UpFitCon"] = HistUtil.new_hist(name="HUpFitCon",bins=100,range=[0.0,1.0],label="Up FitCon",title=self.PDGName+" Fit Consistency",xlabel="Fit Consistency")
+        h["DnFitCon"] = HistUtil.new_hist(name="HDnFitCon",bins=100,range=[0.0,1.0],label="Down FitCon",title=self.PDGName+" Fit Consistency",xlabel="Fit Consistency")
         # counts
-        self.HUpNHits = HistUtil.new_hist(name="HUpNHits",bins=100,range=[0.5,100.5],label="Up NActive",title="Fit N Hits",xlabel="N Hits")
-        self.HDnNHits = HistUtil.new_hist(name="HDnNHits",bins=100,range=[0.5,100.5],label="Down NActive",title="Fit N Hits",xlabel="N Hits")
-        self.HUpMCNHits = HistUtil.new_hist(name="HUpMCNHits",bins=100,range=[0.5,100.5],label="Up N MC Primary",title="MC N Hits",xlabel="N Hits")
-        self.HDnMCNHits = HistUtil.new_hist(name="HDnMCNHits",bins=100,range=[0.5,100.5],label="Down N MC Primarys",title="MC N Hits",xlabel="N Hits")
-        self.HUpNStraws = HistUtil.new_hist(name="HUpNStraws",bins=100,range=[0.5,100.5],label="Up NStraws",title="Fit N Straws",xlabel="N Straws")
-        self.HDnNStraws = HistUtil.new_hist(name="HDnNStraws",bins=100,range=[0.5,100.5],label="Down NStraws",title="Fit N Straws",xlabel="N Straws")
+        h["UpNHits"] = HistUtil.new_hist(name="HUpNHits",bins=100,range=[0.5,100.5],label="Up NActive",title=self.PDGName+" Fit N Hits",xlabel="N Hits")
+        h["DnNHits"] = HistUtil.new_hist(name="HDnNHits",bins=100,range=[0.5,100.5],label="Down NActive",title=self.PDGName+" Fit N Hits",xlabel="N Hits")
+        h["UpNStraws"] = HistUtil.new_hist(name="HUpNStraws",bins=100,range=[0.5,100.5],label="Up NStraws",title=self.PDGName+" Fit N Straws",xlabel="N Straws")
+        h["DnNStraws"] = HistUtil.new_hist(name="HDnNStraws",bins=100,range=[0.5,100.5],label="Down NStraws",title=self.PDGName+" Fit N Straws",xlabel="N Straws")
 
         # intersection histograms
         nNMatBins = 31
         NMatRange = [-0.5,30.5]
-        self.HNST = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="All ST",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        self.HNIPA = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="All IPA",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        self.HNSTTgt = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="Target ST",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        self.HNIPATgt = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="Target IPA",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
+        h["NST"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="All ST",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
+        h["NIPA"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="All IPA",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
+        h["NSTTgt"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="Target ST",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
+        h["NIPATgt"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="Target IPA",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
         # Momentum histograms
         nMomBins = 100
         momrange=(40.0,220.0)
@@ -56,55 +58,64 @@ class HistReflections(object):
         nDeltaMomBins = 150
         nMomResBins = 150
         momResRange=(-3,3)
+        nMomPullBins = 160
+        momPullRange=(-8,8)
         nDeltaTimeBins = 100
         deltaTimeRange = [-8,8]
         nUpMatBins = 100
         upMatRange = [-8,1]
-        self.HDnMom = HistUtil.new_hist(name="DnMom",label="All", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+self.PDGName+" Downstream Momentum at "+self.CompName)
-        self.HDnTgtMom = HistUtil.new_hist(name="DnMom",label="$N_{ST}$>0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        self.HDnNoTgtMom = HistUtil.new_hist(name="DnMom",label="$N_{ST}$==0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        self.HDnNoIPAMom = HistUtil.new_hist(name="DnMom",label="$N_{IPA}$==0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        self.HDnNoMatMom = HistUtil.new_hist(name="DnMom",label="No Material", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        self.HUpMom = HistUtil.new_hist(name="UpMom",label="All", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
-        self.HUpTgtMom = HistUtil.new_hist(name="UpMom",label="$N_{ST}$>0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
-        self.HUpNoMatMom = HistUtil.new_hist(name="UpMom",label="No Material", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
+        h["DnMom"] = HistUtil.new_hist(name="DnMom",label="All", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
+        h["DnTgtMom"] = HistUtil.new_hist(name="DnMom",label="$N_{ST}$>0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
+        h["DnNoMatMom"] = HistUtil.new_hist(name="DnMom",label="No Material", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
+        h["UpMom"] = HistUtil.new_hist(name="UpMom",label="All", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
+        h["UpTgtMom"] = HistUtil.new_hist(name="UpMom",label="$N_{ST}$>0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
+        h["UpNoMatMom"] = HistUtil.new_hist(name="UpMom",label="No Material", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
 
         # Momentum difference histograms, at upstream and downstream directions
-        self.HDnDeltaMom = HistUtil.new_hist(name="DnDeltaMom",label="All", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+"Downstream $\\Delta$ Momentum at "+self.CompName)
-        self.HDnDeltaTgtMom = HistUtil.new_hist(name="DnDeltaMom",label="$N_{ST}$>0", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+"Downstream $\\Delta$ Momentum at "+self.CompName)
-        self.HDnDeltaNoMatMom = HistUtil.new_hist(name="DnDeltaMom",label="No Material", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+"Downstream $\\Delta$ Momentum at "+self.CompName)
+        h["DnDeltaMom"] = HistUtil.new_hist(name="DnDeltaMom",label="All", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Downstream $\\Delta$ Momentum at "+self.CompName)
+        h["DnDeltaTgtMom"] = HistUtil.new_hist(name="DnDeltaMom",label="$N_{ST}$>0", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Downstream $\\Delta$ Momentum at "+self.CompName)
+        h["DnDeltaNoMatMom"] = HistUtil.new_hist(name="DnDeltaMom",label="No Material", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Downstream $\\Delta$ Momentum at "+self.CompName)
 
-        self.HUpDeltaMom = HistUtil.new_hist(name="UpDeltaMom",label="All", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+"Upstream $\\Delta$ Momentum at "+self.CompName)
-        self.HUpDeltaTgtMom = HistUtil.new_hist(name="UpDeltaMom",label="$N_{ST}$>0", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+"Upstream $\\Delta$ Momentum at "+self.CompName)
-        self.HUpDeltaNoMatMom = HistUtil.new_hist(name="UpDeltaMom",label="No Material", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+"Upstream $\\Delta$ Momentum at "+self.CompName)
+        h["UpDeltaMom"] = HistUtil.new_hist(name="UpDeltaMom",label="All", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Upstream $\\Delta$ Momentum at "+self.CompName)
+        h["UpDeltaTgtMom"] = HistUtil.new_hist(name="UpDeltaMom",label="$N_{ST}$>0", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Upstream $\\Delta$ Momentum at "+self.CompName)
+        h["UpDeltaNoMatMom"] = HistUtil.new_hist(name="UpDeltaMom",label="No Material", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Upstream $\\Delta$ Momentum at "+self.CompName)
 
         # Upstream material effect: compare fit and extrapolation (upstream and downstream fits)
-        self.HUpMatUpExtrap = HistUtil.new_hist(name="UpMatUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (All)")
-        self.HUpMatTgtUpExtrap = HistUtil.new_hist(name="UpMatTgtUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (Target)")
-        self.HUpMatNoMatUpExtrap = HistUtil.new_hist(name="UpMatNoMatUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (NoMat)")
-        self.HUpMatDnExtrap = HistUtil.new_hist(name="UpMatDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (All)")
-        self.HUpMatTgtDnExtrap = HistUtil.new_hist(name="UpMatTgtDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (Target)")
-        self.HUpMatNoMatDnExtrap = HistUtil.new_hist(name="UpMatNoMatDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (NoMat)")
-        self.HUpMatFit = HistUtil.new_hist(name="UpMatFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (All)")
-        self.HUpMatTgtFit = HistUtil.new_hist(name="UpMatTgtFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (Target)")
-        self.HUpMatNoMatFit = HistUtil.new_hist(name="UpMatNoMatFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (NoMat)")
+        h["UpMatUpExtrap"] = HistUtil.new_hist(name="UpMatUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
+        h["UpMatTgtUpExtrap"] = HistUtil.new_hist(name="UpMatTgtUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
+        h["UpMatNoMatUpExtrap"] = HistUtil.new_hist(name="UpMatNoMatUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
+        h["UpMatDnExtrap"] = HistUtil.new_hist(name="UpMatDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
+        h["UpMatTgtDnExtrap"] = HistUtil.new_hist(name="UpMatTgtDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
+        h["UpMatNoMatDnExtrap"] = HistUtil.new_hist(name="UpMatNoMatDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
+        h["UpMatFit"] = HistUtil.new_hist(name="UpMatFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
+        h["UpMatTgtFit"] = HistUtil.new_hist(name="UpMatTgtFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
+        h["UpMatNoMatFit"] = HistUtil.new_hist(name="UpMatNoMatFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
         # MC
-        self.HUpMatMC = HistUtil.new_hist(name="UpMatMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (All)")
-        self.HUpMatTgtMC = HistUtil.new_hist(name="UpMatTgtMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (Tgt)")
-        self.HUpMatNoMatMC = HistUtil.new_hist(name="UpMatNoMatMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+"Upstream Material $\\Delta$ P (NoMat)")
+        h["UpMatMC"] = HistUtil.new_hist(name="UpMatMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
+        h["UpMatTgtMC"] = HistUtil.new_hist(name="UpMatTgtMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
+        h["UpMatNoMatMC"] = HistUtil.new_hist(name="UpMatNoMatMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
         # Resolution
-        self.HUpMomRes = HistUtil.new_hist(name="UpMomRes",label="All",bins=nMomResBins, range=momResRange, xlabel="Reco-MC Momentum (MeV)",title=self.PDGName+"Upstream Track Momentum Resolution at "+self.CompName)
-        self.HDnMomRes = HistUtil.new_hist(name="DnMomRes",label="All",bins=nMomResBins, range=momResRange, xlabel="Reco-MC Momentum (MeV)",title=self.PDGName+"Downstream Track Momentum Resolution at "+self.CompName)
+        h["UpMomRes"] = HistUtil.new_hist(name="UpMomRes",label="All",bins=nMomResBins, range=momResRange, xlabel="Reco-MC Momentum (MeV)",title=self.PDGName+" Upstream Momentum Resolution at "+self.CompName)
+        h["DnMomRes"] = HistUtil.new_hist(name="DnMomRes",label="All",bins=nMomResBins, range=momResRange, xlabel="Reco-MC Momentum (MeV)",title=self.PDGName+" Downstream Momentum Resolution at "+self.CompName)
+        # Pull
+        h["UpMomPull"] = HistUtil.new_hist(name="UpMomPull",label="All",bins=nMomPullBins, range=momPullRange, xlabel="(Reco-MC)/$\\sigma_{P}$",title=self.PDGName+" Upstream Momentum Pull at "+self.CompName)
+        h["DnMomPull"] = HistUtil.new_hist(name="DnMomPull",label="All",bins=nMomPullBins, range=momPullRange, xlabel="(Reco-MC)/$\\sigma_{P}$",title=self.PDGName+" Downstream Momentum Pull at "+self.CompName)
 
         # Time differences
-        self.HdnDeltaTime = HistUtil.new_hist(name="DeltaTime",label="Upstream",bins=nDeltaTimeBins, range=deltaTimeRange, xlabel="Downstream - Upstream time (ns)",title=self.PDGName+" $\\Delta$ Time at "+self.CompName)
-        self.HupDeltaTime = HistUtil.new_hist(name="DeltaTime",label="Downstream",bins=nDeltaTimeBins, range=deltaTimeRange, xlabel="Downstream - Upstream time (ns)",title=self.PDGName+" $\\Delta$ Time at "+self.CompName)
+        h["DnDeltaTime"] = HistUtil.new_hist(name="DeltaTime",label="Upstream",bins=nDeltaTimeBins, range=deltaTimeRange, xlabel="Downstream - Upstream time (ns)",title=self.PDGName+" $\\Delta$ Time at "+self.CompName)
+        h["UpDeltaTime"] = HistUtil.new_hist(name="DeltaTime",label="Downstream",bins=nDeltaTimeBins, range=deltaTimeRange, xlabel="Downstream - Upstream time (ns)",title=self.PDGName+" $\\Delta$ Time at "+self.CompName)
 
     def Print(self):
         print("HistReflections, nhits =",self.MinNHits,"Mom Range",self.MomRange,"Comparison at",self.CompName,"PDG",self.PDGName)
 
+    @staticmethod
+    def fill(h,vals):
+        # flatten any jagged structure before filling
+        h.fill(ak.to_numpy(ak.flatten(vals,axis=None)))
+
     def Loop(self,files,treename):
         # global counts
+        h = self.H
         NEvent = 0
         NGood = 0
         NMatch = 0
@@ -166,8 +177,8 @@ class HistReflections(object):
             dnupTime = dnSegs[dnupseg & goodMatch].time
             dnDeltaTime = dndnTime-updnTime
             upDeltaTime = dnupTime-upupTime
-            self.HdnDeltaTime.fill(np.array(ak.flatten(dnDeltaTime)))
-            self.HupDeltaTime.fill(np.array(ak.flatten(upDeltaTime)))
+            self.fill(h["DnDeltaTime"],dnDeltaTime)
+            self.fill(h["UpDeltaTime"],upDeltaTime)
             goodDeltaT = (abs(dnDeltaTime) < self.MaxDeltaT) & (abs(upDeltaTime) < self.MaxDeltaT)
             goodFinal = ak.any(goodMatch & goodDeltaT,highlevel=True, axis=1)
             NFinal +=  ak.count_nonzero(goodFinal)
@@ -179,57 +190,57 @@ class HistReflections(object):
             # fit - extrapolated other fit
             dnDeltaMom = dndnMom - updnMom
             upDeltaMom = dnupMom - upupMom
-            self.HUpMom.fill(np.array(ak.flatten(updnMom)))
-            self.HDnMom.fill(np.array(ak.flatten(dndnMom)))
-            self.HDnDeltaMom.fill(np.array(ak.flatten(dnDeltaMom)))
-            self.HUpDeltaMom.fill(np.array(ak.flatten(upDeltaMom)))
+            self.fill(h["UpMom"],updnMom)
+            self.fill(h["DnMom"],dndnMom)
+            self.fill(h["DnDeltaMom"],dnDeltaMom)
+            self.fill(h["UpDeltaMom"],upDeltaMom)
             # upstream material effect
             upmatupextrap = updnMom - upupMom
             upmatdnextrap = dndnMom - dnupMom
             upmatfit = dndnMom - upupMom
-            self.HUpMatUpExtrap.fill(np.array(ak.flatten(upmatupextrap)))
-            self.HUpMatDnExtrap.fill(np.array(ak.flatten(upmatdnextrap)))
-            self.HUpMatFit.fill(np.array(ak.flatten(upmatfit)))
+            self.fill(h["UpMatUpExtrap"],upmatupextrap)
+            self.fill(h["UpMatDnExtrap"],upmatdnextrap)
+            self.fill(h["UpMatFit"],upmatfit)
 
             # count IPA and target intersections
             nfoil = ak.count_nonzero(upSegs.sid==SID.ST_Foils(),axis=1) + ak.count_nonzero(dnSegs.sid==SID.ST_Foils(),axis=1)
-            self.HNST.fill(np.array(nfoil))
+            self.fill(h["NST"],nfoil)
             nipa = ak.count_nonzero(upSegs.sid==SID.IPA(),axis=1) +  ak.count_nonzero(dnSegs.sid==SID.IPA(),axis=1)
-            self.HNIPA.fill(np.array(nipa))
+            self.fill(h["NIPA"],nipa)
             # select fits
             hastgt = (nfoil>0)
             nomat = (nipa==0) & (nfoil==0)
             hasTgtInt = goodFinal & hastgt
             nfoiltgt = nfoil[hasTgtInt]
-            self.HNSTTgt.fill(np.array(nfoiltgt))
+            self.fill(h["NSTTgt"],nfoiltgt)
             nipatgt = nipa[hasTgtInt]
-            self.HNIPATgt.fill(np.array(nipatgt))
+            self.fill(h["NIPATgt"],nipatgt)
             updnTgtMom = updnMom[hasTgtInt]
             dndnTgtMom = dndnMom[hasTgtInt]
             upupTgtMom = upupMom[hasTgtInt]
             dnupTgtMom = dnupMom[hasTgtInt]
-            self.HUpTgtMom.fill(np.array(ak.flatten(updnTgtMom)))
-            self.HDnTgtMom.fill(np.array(ak.flatten(dndnTgtMom)))
+            self.fill(h["UpTgtMom"],updnTgtMom)
+            self.fill(h["DnTgtMom"],dndnTgtMom)
             dndeltaTgtMom = dndnTgtMom - updnTgtMom
             updeltaTgtMom = dnupTgtMom - upupTgtMom
-            self.HDnDeltaTgtMom.fill(np.array(ak.flatten(dndeltaTgtMom)))
-            self.HUpDeltaTgtMom.fill(np.array(ak.flatten(updeltaTgtMom)))
+            self.fill(h["DnDeltaTgtMom"],dndeltaTgtMom)
+            self.fill(h["UpDeltaTgtMom"],updeltaTgtMom)
 
-            self.HUpFitCon.fill(np.array(upFitCon[hasTgtInt]))
-            self.HDnFitCon.fill(np.array(dnFitCon[hasTgtInt]))
-            self.HUpNHits.fill(np.array(upNhits[hasTgtInt]))
-            self.HDnNHits.fill(np.array(dnNhits[hasTgtInt]))
-            self.HUpNStraws.fill(np.array(upNstraws[hasTgtInt]))
-            self.HDnNStraws.fill(np.array(dnNstraws[hasTgtInt]))
-            self.HUpTQ.fill(np.array(upTQ[hasTgtInt]))
-            self.HDnTQ.fill(np.array(dnTQ[hasTgtInt]))
+            self.fill(h["UpFitCon"],upFitCon[hasTgtInt])
+            self.fill(h["DnFitCon"],dnFitCon[hasTgtInt])
+            self.fill(h["UpNHits"],upNhits[hasTgtInt])
+            self.fill(h["DnNHits"],dnNhits[hasTgtInt])
+            self.fill(h["UpNStraws"],upNstraws[hasTgtInt])
+            self.fill(h["DnNStraws"],dnNstraws[hasTgtInt])
+            self.fill(h["UpTQ"],upTQ[hasTgtInt])
+            self.fill(h["DnTQ"],dnTQ[hasTgtInt])
 
             upmatupextraptgt = updnTgtMom - upupTgtMom
             upmatdnextraptgt = dndnTgtMom - dnupTgtMom
             upmatfittgt = dndnTgtMom - upupTgtMom
-            self.HUpMatTgtUpExtrap.fill(np.array(ak.flatten(upmatupextraptgt)))
-            self.HUpMatTgtDnExtrap.fill(np.array(ak.flatten(upmatdnextraptgt)))
-            self.HUpMatTgtFit.fill(np.array(ak.flatten(upmatfittgt)))
+            self.fill(h["UpMatTgtUpExtrap"],upmatupextraptgt)
+            self.fill(h["UpMatTgtDnExtrap"],upmatdnextraptgt)
+            self.fill(h["UpMatTgtFit"],upmatfittgt)
 
             # no material
             goodNoMat = goodFinal & nomat
@@ -237,19 +248,19 @@ class HistReflections(object):
             dndnNoMatMom = dndnMom[goodNoMat]
             upupNoMatMom = upupMom[goodNoMat]
             dnupNoMatMom = dnupMom[goodNoMat]
-            self.HUpNoMatMom.fill(np.array(ak.flatten(updnNoMatMom)))
-            self.HDnNoMatMom.fill(np.array(ak.flatten(dndnNoMatMom)))
+            self.fill(h["UpNoMatMom"],updnNoMatMom)
+            self.fill(h["DnNoMatMom"],dndnNoMatMom)
             dndeltaNoMatMom = dndnNoMatMom - updnNoMatMom
             updeltaNoMatMom = dnupNoMatMom - upupNoMatMom
-            self.HDnDeltaNoMatMom.fill(np.array(ak.flatten(dndeltaNoMatMom)))
-            self.HUpDeltaNoMatMom.fill(np.array(ak.flatten(updeltaNoMatMom)))
+            self.fill(h["DnDeltaNoMatMom"],dndeltaNoMatMom)
+            self.fill(h["UpDeltaNoMatMom"],updeltaNoMatMom)
 
             upmatupextrapnomat = updnNoMatMom - upupNoMatMom
             upmatdnextrapnomat = dndnNoMatMom - dnupNoMatMom
             upmatfitnomat = dndnNoMatMom - upupNoMatMom
-            self.HUpMatNoMatUpExtrap.fill(np.array(ak.flatten(upmatupextrapnomat)))
-            self.HUpMatNoMatDnExtrap.fill(np.array(ak.flatten(upmatdnextrapnomat)))
-            self.HUpMatNoMatFit.fill(np.array(ak.flatten(upmatfitnomat)))
+            self.fill(h["UpMatNoMatUpExtrap"],upmatupextrapnomat)
+            self.fill(h["UpMatNoMatDnExtrap"],upmatdnextrapnomat)
+            self.fill(h["UpMatNoMatFit"],upmatfitnomat)
 
             # MC
             updnsegmc = (upSegsMC.sid == self.SID) & (upSegsMC.mom.Z() > 0.0) & upGoodFit & goodFinal
@@ -268,12 +279,19 @@ class HistReflections(object):
             dnGoodMC = dndnGoodMC & dnupGoodMC
             upmatmc = updnMomMC[upGoodMC] - upupMomMC[upGoodMC]
             dnmatmc = dndnMomMC[dnGoodMC] - dnupMomMC[dnGoodMC]
-            self.HUpMatMC.fill(np.array(upmatmc))
+            self.fill(h["UpMatMC"],upmatmc)
 
             upres = upupMom[upupGoodMC] - upupMomMC[upupGoodMC]
             dnres = dndnMom[dndnGoodMC] - dndnMomMC[dndnGoodMC]
-            self.HUpMomRes.fill(np.array(upres))
-            self.HDnMomRes.fill(np.array(dnres))
+            self.fill(h["UpMomRes"],upres)
+            self.fill(h["DnMomRes"],dnres)
+            # pull: resolution divided by the fit momentum error
+            upupMomErr = upSegs[upupseg & goodFinal].momerr
+            dndnMomErr = dnSegs[dndnseg & goodFinal].momerr
+            uppull = upres/upupMomErr[upupGoodMC]
+            dnpull = dnres/dndnMomErr[dndnGoodMC]
+            self.fill(h["UpMomPull"],uppull)
+            self.fill(h["DnMomPull"],dnpull)
 
             updnsegtgtmc = updnsegmc & hasTgtInt & upGoodMC
             dndnsegtgtmc = dndnsegmc & hasTgtInt & dnGoodMC
@@ -286,7 +304,7 @@ class HistReflections(object):
 
             upmattgtmc = updnMomTgtMC - upupMomTgtMC
             dnmattgtmc = dndnMomTgtMC - dnupMomTgtMC
-            self.HUpMatTgtMC.fill(np.array(ak.flatten(upmattgtmc)))
+            self.fill(h["UpMatTgtMC"],upmattgtmc)
 
             updnsegnomatmc = updnsegmc & goodNoMat & upGoodMC
             dndnsegnomatmc = dndnsegmc & goodNoMat & dnGoodMC
@@ -299,60 +317,13 @@ class HistReflections(object):
 
             upmatnomatmc = updnMomNoMatMC - upupMomNoMatMC
             dnmatnomatmc = dndnMomNoMatMC - dnupMomNoMatMC
-            self.HUpMatNoMatMC.fill(np.array(ak.flatten(upmatnomatmc)))
+            self.fill(h["UpMatNoMatMC"],upmatnomatmc)
 
 
 
-        print("\nFrom", NEvent,"total events found", NGood, "with good reco,", NMatch,"matching reflections,", NFinal, "final selections and",self.HUpTgtMom.sum(), "with Target")
+        print("\nFrom", NEvent,"total events found", NGood, "with good reco,", NMatch,"matching reflections,", NFinal, "final selections and",h["UpTgtMom"].sum(), "with Target")
 
     def Write(self,savefile):
         with h5py.File(savefile, 'w') as hdf5file:
-            HistUtil.save_hist(self.HUpNHits,hdf5file)
-            HistUtil.save_hist(self.HDnNHits,hdf5file)
-            HistUtil.save_hist(self.HUpNStraws,hdf5file)
-            HistUtil.save_hist(self.HDnNStraws,hdf5file)
-            HistUtil.save_hist(self.HUpFitCon,hdf5file)
-            HistUtil.save_hist(self.HDnFitCon,hdf5file)
-            HistUtil.save_hist(self.HUpTQ,hdf5file)
-            HistUtil.save_hist(self.HDnTQ,hdf5file)
-
-            HistUtil.save_hist(self.HNST,hdf5file)
-            HistUtil.save_hist(self.HNSTTgt,hdf5file)
-            HistUtil.save_hist(self.HNIPA,hdf5file)
-            HistUtil.save_hist(self.HNIPATgt,hdf5file)
-            HistUtil.save_hist(self.HDnMom,hdf5file)
-            HistUtil.save_hist(self.HDnTgtMom,hdf5file)
-            HistUtil.save_hist(self.HDnNoTgtMom,hdf5file)
-            HistUtil.save_hist(self.HDnNoIPAMom,hdf5file)
-            HistUtil.save_hist(self.HDnNoMatMom,hdf5file)
-            HistUtil.save_hist(self.HUpMom,hdf5file)
-            HistUtil.save_hist(self.HUpTgtMom,hdf5file)
-            HistUtil.save_hist(self.HUpNoMatMom,hdf5file)
-            #
-            HistUtil.save_hist(self.HDnDeltaMom,hdf5file)
-            HistUtil.save_hist(self.HUpDeltaMom,hdf5file)
-            HistUtil.save_hist(self.HDnDeltaTgtMom,hdf5file)
-            HistUtil.save_hist(self.HUpDeltaTgtMom,hdf5file)
-            HistUtil.save_hist(self.HDnDeltaNoMatMom,hdf5file)
-            HistUtil.save_hist(self.HUpDeltaNoMatMom,hdf5file)
-            #
-            HistUtil.save_hist(self.HUpMatUpExtrap,hdf5file)
-            HistUtil.save_hist(self.HUpMatDnExtrap,hdf5file)
-            HistUtil.save_hist(self.HUpMatFit,hdf5file)
-            HistUtil.save_hist(self.HUpMatTgtUpExtrap,hdf5file)
-            HistUtil.save_hist(self.HUpMatTgtDnExtrap,hdf5file)
-            HistUtil.save_hist(self.HUpMatTgtFit,hdf5file)
-            HistUtil.save_hist(self.HUpMatNoMatUpExtrap,hdf5file)
-            HistUtil.save_hist(self.HUpMatNoMatDnExtrap,hdf5file)
-            HistUtil.save_hist(self.HUpMatNoMatFit,hdf5file)
-
-            HistUtil.save_hist(self.HUpMatMC,hdf5file)
-            HistUtil.save_hist(self.HUpMatTgtMC,hdf5file)
-            HistUtil.save_hist(self.HUpMatNoMatMC,hdf5file)
-
-            HistUtil.save_hist(self.HUpMomRes,hdf5file)
-            HistUtil.save_hist(self.HDnMomRes,hdf5file)
-            #
-            HistUtil.save_hist(self.HdnDeltaTime,hdf5file)
-            HistUtil.save_hist(self.HupDeltaTime,hdf5file)
-
+            for h in self.H.values():
+                HistUtil.save_hist(h,hdf5file)
