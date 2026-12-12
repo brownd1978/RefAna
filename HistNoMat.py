@@ -1,20 +1,28 @@
 #
-# make histograms of reflecting particles that have no material (ST foil or IPA) intersections,
-# split by particle charge (taken from the sign of the fit PDG code)
+# make and plot histograms of reflecting particles that have no material (ST foil or IPA) intersections,
+# split by particle charge (taken from the sign of the fit PDG code).
+# Use HistNoMat(momrange,pdg,sid) + Loop + Write to make histograms, and
+# HistNoMat.Load(savefile) + Plot* (or PlotAll, SavePlots) to plot them from a file.
+# Opposite charge distributions are overlaid, with the second charge normalized to the area of the first
 #
+import os
 import uproot
 import awkward as ak
 import behaviors
+from matplotlib import pyplot as plt
 import numpy as np
 import SurfaceIds as SID
 import h5py
 import HistUtil
+import FitFunctions
 
 class HistNoMat(object):
+    PDGNames = {-13:"$\\mu^+$",-11:"$e^+$",11:"$e^-$",13:"$\\mu^-$"}
+
     def __init__(self,momrange,pdg,sid):
         # particle type: the absolute PDG code (11=electron, 13=muon).  Both charges are histogrammed
         self.PDG = abs(pdg)
-        PDGNames = {-13:"$\\mu^+$",-11:"$e^+$",11:"$e^-$",13:"$\\mu^-$"}
+        PDGNames = self.PDGNames
         # charge -> PDG code.  For leptons, a positive PDG code means negative charge
         self.Charges = [-1,1]
         self.ChargePDG = {-1:self.PDG, 1:-self.PDG}
@@ -29,53 +37,60 @@ class HistNoMat(object):
         # Surface Ids
         self.SID = sid
         self.CompName = SID.SurfaceName(sid)
-        # binning
-        nMomBins = 100
-        momrange=(40.0,250.0)
-        nhitrange=(0.5,200.5)
-        nDeltaMomBins = 150
-        deltaMomRange=(-10,5)
-        nMomResBins = 150
-        momResRange=(-3,3)
-        nMomPullBins = 160
-        momPullRange=(-8,8)
-        nDeltaTimeBins = 100
-        deltaTimeRange = [-8,8]
-        nUpMatBins = 100
-        upMatRange = [-8,1]
-        # histograms are stored in a dictionary keyed by charge, then by histogram name.
-        # The histogram label is the particle name, so the 2 charges are saved as /name/label
+        # file the histograms were last read from or written to
+        self.SaveFile = None
+        # keys of histograms missing (for any charge) from the last file read
+        self.Missing = set()
+        # histogram definitions: key -> (bins, range, xlabel, title).  '#P' in the title is replaced by
+        # the particle name.  Histograms are saved as /key/<particle name>, which defines the hdf5 file format
+        at = " at "+self.CompName
+        nhitrange = [0.5,200.5]
+        D = {}
+        # fit quality
+        for ud,udl in [("Up","Up"),("Dn","Down")]:
+            D[ud+"TQ"] = (100,[0.0,1.0],"ANN Result",udl+" Track Quality")
+            D[ud+"FitCon"] = (100,[0.0,1.0],"Fit Consistency",udl+" Fit Consistency")
+            D[ud+"NHits"] = (100,nhitrange,"N Hits",udl+" Fit N Hits")
+            D[ud+"NStraws"] = (100,nhitrange,"N Straws",udl+" Fit N Straws")
+        for ud,udl in [("Dn","Downstream"),("Up","Upstream")]:
+            D[ud+"Mom"] = (100,[40.0,250.0],"Fit Momentum (MeV)","#P "+udl+" Momentum"+at)
+            D[ud+"DeltaMom"] = (150,[-10,5],"Downstream - Upstream Momentum (MeV)","#P "+udl+" $\\Delta$ Momentum"+at)
+        # upstream material effect
+        D["UpMatFit"] = (100,[-8,1],"Downstream Fit - Upstream Fit P @ TT_Front (MeV)","#P Upstream Material $\\Delta$ P @ TT_Front (NoMat)")
+        for ud,udl in [("Up","Upstream"),("Dn","Downstream")]:
+            D[ud+"MomRes"] = (150,[-3,3],"Reco-MC Momentum (MeV)","#P "+udl+" Track Momentum Resolution"+at)
+            D[ud+"MomPull"] = (160,[-8,8],"(Reco-MC)/$\\sigma_{P}$","#P "+udl+" Track Momentum Pull"+at)
+        for ud,udl in [("Dn","Downstream"),("Up","Upstream")]:
+            D[ud+"DeltaTime"] = (100,[-8,8],"Downstream - Upstream time (ns)","#P "+udl+"-going $\\Delta$ Time"+at)
+        self.Defs = D
+        # histograms are stored in a dictionary keyed by charge, then by histogram key
         self.H = {}
         for q in self.Charges:
             pn = self.ChargeName[q]
-            h = {}
-            # fit quality
-            h["UpTQ"] = HistUtil.new_hist(name="UpTQ",bins=100,range=[0.0,1.0],label=pn,title="Up Track Quality",xlabel="ANN Result")
-            h["DnTQ"] = HistUtil.new_hist(name="DnTQ",bins=100,range=[0.0,1.0],label=pn,title="Down Track Quality",xlabel="ANN Result")
-            h["UpFitCon"] = HistUtil.new_hist(name="UpFitCon",bins=100,range=[0.0,1.0],label=pn,title="Up Fit Consistency",xlabel="Fit Consistency")
-            h["DnFitCon"] = HistUtil.new_hist(name="DnFitCon",bins=100,range=[0.0,1.0],label=pn,title="Down Fit Consistency",xlabel="Fit Consistency")
-            h["UpNHits"] = HistUtil.new_hist(name="UpNHits",bins=100,range=nhitrange,label=pn,title="Up Fit N Hits",xlabel="N Hits")
-            h["DnNHits"] = HistUtil.new_hist(name="DnNHits",bins=100,range=nhitrange,label=pn,title="Down Fit N Hits",xlabel="N Hits")
-            h["UpNStraws"] = HistUtil.new_hist(name="UpNStraws",bins=100,range=nhitrange,label=pn,title="Up Fit N Straws",xlabel="N Straws")
-            h["DnNStraws"] = HistUtil.new_hist(name="DnNStraws",bins=100,range=nhitrange,label=pn,title="Down Fit N Straws",xlabel="N Straws")
-            # momentum
-            h["DnMom"] = HistUtil.new_hist(name="DnMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Downstream Momentum at "+self.CompName+"")
-            h["UpMom"] = HistUtil.new_hist(name="UpMom",label=pn,bins=nMomBins,range=momrange,xlabel="Fit Momentum (MeV)",title=pn+" Upstream Momentum at "+self.CompName+"")
-            # momentum difference
-            h["DnDeltaMom"] = HistUtil.new_hist(name="DnDeltaMom",label=pn,bins=nDeltaMomBins,range=deltaMomRange,xlabel="Downstream - Upstream Momentum (MeV)",title=pn+" Downstream $\\Delta$ Momentum at "+self.CompName+"")
-            h["UpDeltaMom"] = HistUtil.new_hist(name="UpDeltaMom",label=pn,bins=nDeltaMomBins,range=deltaMomRange,xlabel="Downstream - Upstream Momentum (MeV)",title=pn+" Upstream $\\Delta$ Momentum at "+self.CompName+"")
-            # upstream material effect
-            h["UpMatFit"] = HistUtil.new_hist(name="UpMatFit",label=pn,bins=nUpMatBins,range=upMatRange,xlabel="Downstream Fit - Upstream Fit P @ TT_Front (MeV)",title=pn+" Upstream Material $\\Delta$ P @ TT_Front (NoMat)")
-            # resolution
-            h["UpMomRes"] = HistUtil.new_hist(name="UpMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Upstream Track Momentum Resolution at "+self.CompName+"")
-            h["DnMomRes"] = HistUtil.new_hist(name="DnMomRes",label=pn,bins=nMomResBins,range=momResRange,xlabel="Reco-MC Momentum (MeV)",title=pn+" Downstream Track Momentum Resolution at "+self.CompName+"")
-            # pull
-            h["UpMomPull"] = HistUtil.new_hist(name="UpMomPull",label=pn,bins=nMomPullBins,range=momPullRange,xlabel="(Reco-MC)/$\\sigma_{P}$",title=pn+" Upstream Track Momentum Pull at "+self.CompName+"")
-            h["DnMomPull"] = HistUtil.new_hist(name="DnMomPull",label=pn,bins=nMomPullBins,range=momPullRange,xlabel="(Reco-MC)/$\\sigma_{P}$",title=pn+" Downstream Track Momentum Pull at "+self.CompName+"")
-            # time differences
-            h["DnDeltaTime"] = HistUtil.new_hist(name="DnDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Downstream-going $\\Delta$ Time at "+self.CompName+"")
-            h["UpDeltaTime"] = HistUtil.new_hist(name="UpDeltaTime",label=pn,bins=nDeltaTimeBins,range=deltaTimeRange,xlabel="Downstream - Upstream time (ns)",title=pn+" Upstream-going $\\Delta$ Time at "+self.CompName+"")
-            self.H[q] = h
+            self.H[q] = { key : HistUtil.new_hist(name=key,label=pn,bins=b,range=r,xlabel=x,title=t.replace("#P",pn))
+                          for key,(b,r,x,t) in D.items() }
+
+    @classmethod
+    def Load(cls,savefile,pdg=None,sid=None,momrange=None):
+        # create from a file written by Write.  If pdg isn't given it's deduced from the particle names
+        # in the file.  sid and momrange are only used for booking: titles and contents come from the file
+        if pdg is None:
+            pdg = cls.FilePDG(savefile)
+        if sid is None:
+            sid = SID.TT_Front()
+        hn = cls(momrange,pdg,sid)
+        hn.Read(savefile)
+        return hn
+
+    @classmethod
+    def FilePDG(cls,savefile):
+        # absolute PDG code of the particles saved in savefile
+        with h5py.File(savefile, 'r') as hdf5file:
+            labels = set(hdf5file["UpMom"].keys())
+        for pdg in [11,13]:
+            if labels == {cls.PDGNames[pdg],cls.PDGNames[-pdg]}:
+                return pdg
+        raise ValueError(f"Can't deduce particle type from {savefile} labels {labels}")
 
     def Print(self):
         print("HistNoMat, nhits =",self.MinNHits,"Mom Range",self.MomRange,"Comparison at",self.CompName,"Particles",[self.ChargeName[q] for q in self.Charges])
@@ -96,7 +111,7 @@ class HistNoMat(object):
         Files = [f+":"+treename for f in files]
         ibatch = 0
         print("Processing batch ",end=' ')
-        for batch,rep in uproot.iterate(Files,filter_name="/evtinfo|trk|trksegs|trksegsmc|trkqual/i",report=True):
+        for batch,rep in uproot.iterate(Files,filter_name="/evtinfo|trk.trk|trksegs|trksegsmc|trkqual/i",report=True):
             print(ibatch,end=' ')
             ibatch = ibatch+1
             segs = batch['trksegs'] # track fit samples
@@ -219,3 +234,129 @@ class HistNoMat(object):
             for q in self.Charges:
                 for h in self.H[q].values():
                     HistUtil.save_hist(h,hdf5file)
+        self.SaveFile = savefile
+
+    def Read(self,savefile):
+        # replace the histograms with those in savefile.  Histograms missing from the file
+        # (made before they were added) are left empty, and skipped when plotting
+        self.Missing = set()
+        for q in self.Charges:
+            for key in self.Defs:
+                try:
+                    self.H[q][key] = HistUtil.load_hist(name=key,label=self.ChargeName[q],file=savefile)
+                except KeyError:
+                    self.H[q][key].reset()
+                    self.Missing.add(key)
+        if self.Missing:
+            print("Histograms not in",savefile,"(rerun HistNoMat to make them):",", ".join(sorted(self.Missing)))
+        self.SaveFile = savefile
+
+    # plotting
+    def Overlay(self,key,axis,legloc="upper right"):
+        # overlay the 2 charges for histogram 'key'.  The first charge is drawn as-is, the others are scaled to its area.
+        # Returns {charge: (line color, scale factor)}
+        if key in self.Missing:
+            axis.text(0.5,0.5,key+"\nnot in file",transform=axis.transAxes,ha="center",va="center")
+            return {}
+        ref = self.H[self.Charges[0]][key]
+        refint = HistUtil.integral(ref)
+        drawn = {}
+        for q in self.Charges:
+            h = self.H[q][key]
+            hint = HistUtil.integral(h)
+            scale = refint/hint if (hint > 0 and q != self.Charges[0]) else 1.0
+            label = f"{self.ChargeName[q]} N={hint:.0f}"
+            if scale != 1.0:
+                label += f" (x{scale:.3g})"
+            if hint > 0:
+                label += f", mean={HistUtil.mean(h):.3g}, RMS={HistUtil.RMS(h):.3g}"
+            art = axis.stairs(h.view()*scale,h.axes[0].edges,label=label)
+            drawn[q] = (art.get_edgecolor(),scale)
+        # title without the leading particle name, as both charges are shown
+        title = getattr(ref,'title',"")
+        pname = self.ChargeName[self.Charges[0]]
+        if title.startswith(pname):
+            title = title[len(pname):].strip()
+        axis.set_title(title)
+        axis.set_xlabel(ref.axes[0].label)
+        axis.legend(loc=legloc,fontsize="small")
+        return drawn
+
+    def FitDSCB(self,key,axis,drawn,textx=0.98,texty=0.86):
+        # fit each charge's (unscaled) histogram to a Double-Sided Crystal Ball, then draw the
+        # fit curve with the same scale and color as the overlaid histogram, and print the parameters
+        dscb = FitFunctions.DSCB()
+        results = {}
+        for q in drawn:
+            h = self.H[q][key]
+            if HistUtil.integral(h) <= 0:
+                continue
+            color, scale = drawn[q]
+            try:
+                params, cov = HistUtil.fit(h,dscb)
+            except (RuntimeError,ValueError) as err:
+                print("DSCB fit of",key,self.ChargeName[q],"failed:",err)
+                continue
+            results[q] = (params,cov)
+            edges = h.axes[0].edges
+            x = np.linspace(edges[0],edges[-1],500)
+            axis.plot(x,scale*dscb.fxn(x,*params),color=color,linestyle='--')
+            errs = np.sqrt(np.diag(cov))
+            lines = [f"{self.ChargeName[q]} {dscb.name()}"]
+            lines += [f"{n} = {p:.3g} $\\pm$ {e:.2g}" for n,p,e in zip(dscb.pname[1:],params[1:],errs[1:])]
+            axis.text(textx,texty,"\n".join(lines),transform=axis.transAxes,ha="right",va="top",fontsize="small",color=color)
+            texty -= 0.04*(len(lines)+0.5)
+        return results
+
+    def overlayPanels(self,keys,legloc="upper right",fit=False,size=5):
+        # make a figure with 1 panel per key, overlaying the charges, optionally with DSCB fits
+        fig, axs = plt.subplots(1,len(keys),layout='constrained',figsize=(size*len(keys),size))
+        axs = np.atleast_1d(axs)
+        for key,ax in zip(keys,axs):
+            drawn = self.Overlay(key,ax,legloc=legloc)
+            if fit:
+                self.FitDSCB(key,ax,drawn)
+        return fig, axs
+
+    def PlotQuality(self):
+        fig, axs = plt.subplots(2,4,layout='constrained', figsize=(20,10))
+        for irow,ud in enumerate(["Up","Dn"]):
+            self.Overlay(ud+"NHits",axs[irow,0])
+            self.Overlay(ud+"NStraws",axs[irow,1])
+            self.Overlay(ud+"FitCon",axs[irow,2])
+            self.Overlay(ud+"TQ",axs[irow,3],legloc="upper left")
+
+    def PlotMomentum(self):
+        self.overlayPanels(["UpMom","DnMom"])
+
+    def PlotDeltaMomentum(self):
+        self.overlayPanels(["UpDeltaMom","DnDeltaMom"],legloc="upper left",fit=True)
+
+    def PlotMomRes(self):
+        self.overlayPanels(["UpMomRes","DnMomRes"])
+
+    def PlotMomPull(self):
+        # momentum pull ((reco-MC)/fit error) at the comparison surface, with DSCB fits for each charge
+        self.overlayPanels(["UpMomPull","DnMomPull"],legloc="upper left",fit=True)
+
+    def PlotUpstreamMat(self):
+        self.overlayPanels(["UpMatFit"],legloc="upper left")
+
+    def PlotTime(self):
+        self.overlayPanels(["UpDeltaTime","DnDeltaTime"])
+
+    def plotMethods(self):
+        return [m for m in dir(self) if m.startswith("Plot") and m != "PlotAll" and callable(getattr(self,m))]
+
+    def PlotAll(self):
+        for method in self.plotMethods():
+            getattr(self,method)()
+
+    def SavePlots(self,rootdir,dirname=None):
+        # save the output of all Plot* functions as .png files in rootdir/dirname.
+        # dirname defaults to the name of the histogram file, without extension
+        if dirname is None:
+            if self.SaveFile is None:
+                raise ValueError("SavePlots: no histogram file read or written; provide dirname")
+            dirname = os.path.splitext(os.path.basename(self.SaveFile))[0]
+        return HistUtil.save_plots(self,rootdir,dirname)

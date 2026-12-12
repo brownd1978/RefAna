@@ -1,19 +1,24 @@
 #
-# make histograms of reflecting particles
+# make and plot histograms of reflecting particles.
+# Use HistReflections(momrange,pdg,sid) + Loop + Write to make histograms, and
+# HistReflections.Load(savefile) + Plot* (or PlotAll, SavePlots) to plot them from a file
 #
+import os
 import uproot
 import awkward as ak
 import behaviors
 from matplotlib import pyplot as plt
-import uproot
 import numpy as np
-import math
-from scipy import special
 import SurfaceIds as SID
 import h5py
 import HistUtil
+import FitFunctions
 
 class HistReflections(object):
+    # File format version, saved as an hdf5 file attribute.  Version 1 files (no attribute) have
+    # the Upstream and Downstream DeltaTime labels swapped; Read corrects them
+    Version = 2
+
     def __init__(self,momrange,pdg,sid):
         # PDG cods of signal and background particles
         self.PDG = pdg
@@ -28,82 +33,50 @@ class HistReflections(object):
         # Surface Ids
         self.SID = sid
         self.CompName = SID.SurfaceName(sid)
-        # histograms are stored in a dictionary keyed by histogram name.
-        # The saved name/label (used by PlotReflections) is set separately in new_hist
-        self.H = {}
-        h = self.H
-        # fit quality histograms
-        h["UpTQ"] = HistUtil.new_hist(name="HUpTQ",bins=100,range=[0.0,1.0],label="Up TrkQual",title=self.PDGName+" Track Quality",xlabel="ANN Result")
-        h["DnTQ"] = HistUtil.new_hist(name="HDnTQ",bins=100,range=[0.0,1.0],label="Down TrkQual",title=self.PDGName+" Track Quality",xlabel="ANN Result")
-        h["UpFitCon"] = HistUtil.new_hist(name="HUpFitCon",bins=100,range=[0.0,1.0],label="Up FitCon",title=self.PDGName+" Fit Consistency",xlabel="Fit Consistency")
-        h["DnFitCon"] = HistUtil.new_hist(name="HDnFitCon",bins=100,range=[0.0,1.0],label="Down FitCon",title=self.PDGName+" Fit Consistency",xlabel="Fit Consistency")
-        # counts
-        h["UpNHits"] = HistUtil.new_hist(name="HUpNHits",bins=100,range=[0.5,100.5],label="Up NActive",title=self.PDGName+" Fit N Hits",xlabel="N Hits")
-        h["DnNHits"] = HistUtil.new_hist(name="HDnNHits",bins=100,range=[0.5,100.5],label="Down NActive",title=self.PDGName+" Fit N Hits",xlabel="N Hits")
-        h["UpNStraws"] = HistUtil.new_hist(name="HUpNStraws",bins=100,range=[0.5,100.5],label="Up NStraws",title=self.PDGName+" Fit N Straws",xlabel="N Straws")
-        h["DnNStraws"] = HistUtil.new_hist(name="HDnNStraws",bins=100,range=[0.5,100.5],label="Down NStraws",title=self.PDGName+" Fit N Straws",xlabel="N Straws")
+        # file the histograms were last read from or written to
+        self.SaveFile = None
+        # keys of histograms missing from the last file read
+        self.Missing = set()
+        # histogram definitions: key -> (saved name, saved label, bins, range, xlabel, title).
+        # The saved name/label pairs define the hdf5 file format; don't change them
+        P = self.PDGName
+        at = " at "+self.CompName
+        D = {}
+        # fit quality
+        for ud,udl in [("Up","Up"),("Dn","Down")]:
+            D[ud+"TQ"] = ("H"+ud+"TQ",udl+" TrkQual",100,[0.0,1.0],"ANN Result",P+" Track Quality")
+            D[ud+"FitCon"] = ("H"+ud+"FitCon",udl+" FitCon",100,[0.0,1.0],"Fit Consistency",P+" Fit Consistency")
+            D[ud+"NHits"] = ("H"+ud+"NHits",udl+" NActive",100,[0.5,100.5],"N Hits",P+" Fit N Hits")
+            D[ud+"NStraws"] = ("H"+ud+"NStraws",udl+" NStraws",100,[0.5,100.5],"N Straws",P+" Fit N Straws")
+        # material intersections
+        for key,label in [("NST","All ST"),("NIPA","All IPA"),("NSTTgt","Target ST"),("NIPATgt","Target IPA")]:
+            D[key] = ("NInter",label,31,[-0.5,30.5],"N Intersections",P+" Material Intersections")
+        # selections: key infix, saved label, upstream material title suffix
+        sels = [("","All","All"),("Tgt","$N_{ST}$>0","Target"),("NoMat","No Material","No Material")]
+        for ud,udl in [("Up","Upstream"),("Dn","Downstream")]:
+            for sel,label,_ in sels:
+                D[ud+sel+"Mom"] = (ud+"Mom",label,100,[40.0,220.0],"Fit Momentum (MeV)",P+" "+udl+" Momentum"+at)
+                D[ud+"Delta"+sel+"Mom"] = (ud+"DeltaMom",label,150,[-10,5],"Downstream - Upstream Momentum (MeV)",P+" "+udl+" $\\Delta$ Momentum"+at)
+            D[ud+"MomRes"] = (ud+"MomRes","All",150,[-3,3],"Reco-MC Momentum (MeV)",P+" "+udl+" Momentum Resolution"+at)
+            D[ud+"MomPull"] = (ud+"MomPull","All",160,[-8,8],"(Reco-MC)/$\\sigma_{P}$",P+" "+udl+" Momentum Pull"+at)
+            D[ud+"DeltaTime"] = ("DeltaTime",udl,100,[-8,8],"Downstream - Upstream time (ns)",P+" $\\Delta$ Time"+at)
+        # upstream material effect: compare fit and extrapolation (upstream and downstream fits), and MC
+        for sel,_,seltitle in sels:
+            for comp in ["UpExtrap","DnExtrap","Fit","MC"]:
+                key = "UpMat"+sel+comp
+                D[key] = (key,comp,100,[-8,1],"$\\Delta$ Momentum (MeV)",P+" Upstream Material $\\Delta$ P"+at+" ("+seltitle+")")
+        self.Defs = D
+        self.H = { key : HistUtil.new_hist(name=n,label=l,bins=b,range=r,xlabel=x,title=t) for key,(n,l,b,r,x,t) in D.items() }
 
-        # intersection histograms
-        nNMatBins = 31
-        NMatRange = [-0.5,30.5]
-        h["NST"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="All ST",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        h["NIPA"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="All IPA",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        h["NSTTgt"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="Target ST",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        h["NIPATgt"] = HistUtil.new_hist(bins=nNMatBins,range=NMatRange,name="NInter",label="Target IPA",xlabel="N Intersections",title=self.PDGName+" Material Intersections")
-        # Momentum histograms
-        nMomBins = 100
-        momrange=(40.0,220.0)
-        nDeltaMomBins = 150
-        deltaMomRange=(-10,5)
-        nDeltaMomBins = 150
-        nMomResBins = 150
-        momResRange=(-3,3)
-        nMomPullBins = 160
-        momPullRange=(-8,8)
-        nDeltaTimeBins = 100
-        deltaTimeRange = [-8,8]
-        nUpMatBins = 100
-        upMatRange = [-8,1]
-        h["DnMom"] = HistUtil.new_hist(name="DnMom",label="All", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        h["DnTgtMom"] = HistUtil.new_hist(name="DnMom",label="$N_{ST}$>0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        h["DnNoMatMom"] = HistUtil.new_hist(name="DnMom",label="No Material", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)", title=self.PDGName+" Downstream Momentum at "+self.CompName)
-        h["UpMom"] = HistUtil.new_hist(name="UpMom",label="All", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
-        h["UpTgtMom"] = HistUtil.new_hist(name="UpMom",label="$N_{ST}$>0", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
-        h["UpNoMatMom"] = HistUtil.new_hist(name="UpMom",label="No Material", bins=nMomBins, range=momrange, xlabel="Fit Momentum (MeV)",title=self.PDGName+" Upstream Momentum at "+self.CompName)
-
-        # Momentum difference histograms, at upstream and downstream directions
-        h["DnDeltaMom"] = HistUtil.new_hist(name="DnDeltaMom",label="All", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Downstream $\\Delta$ Momentum at "+self.CompName)
-        h["DnDeltaTgtMom"] = HistUtil.new_hist(name="DnDeltaMom",label="$N_{ST}$>0", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Downstream $\\Delta$ Momentum at "+self.CompName)
-        h["DnDeltaNoMatMom"] = HistUtil.new_hist(name="DnDeltaMom",label="No Material", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Downstream $\\Delta$ Momentum at "+self.CompName)
-
-        h["UpDeltaMom"] = HistUtil.new_hist(name="UpDeltaMom",label="All", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Upstream $\\Delta$ Momentum at "+self.CompName)
-        h["UpDeltaTgtMom"] = HistUtil.new_hist(name="UpDeltaMom",label="$N_{ST}$>0", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Upstream $\\Delta$ Momentum at "+self.CompName)
-        h["UpDeltaNoMatMom"] = HistUtil.new_hist(name="UpDeltaMom",label="No Material", bins=nDeltaMomBins, range=deltaMomRange, xlabel="Downstream - Upstream Momentum (MeV)",title=self.PDGName+" Upstream $\\Delta$ Momentum at "+self.CompName)
-
-        # Upstream material effect: compare fit and extrapolation (upstream and downstream fits)
-        h["UpMatUpExtrap"] = HistUtil.new_hist(name="UpMatUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
-        h["UpMatTgtUpExtrap"] = HistUtil.new_hist(name="UpMatTgtUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
-        h["UpMatNoMatUpExtrap"] = HistUtil.new_hist(name="UpMatNoMatUpExtrap",label="UpExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
-        h["UpMatDnExtrap"] = HistUtil.new_hist(name="UpMatDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
-        h["UpMatTgtDnExtrap"] = HistUtil.new_hist(name="UpMatTgtDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
-        h["UpMatNoMatDnExtrap"] = HistUtil.new_hist(name="UpMatNoMatDnExtrap",label="DnExtrap",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
-        h["UpMatFit"] = HistUtil.new_hist(name="UpMatFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
-        h["UpMatTgtFit"] = HistUtil.new_hist(name="UpMatTgtFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
-        h["UpMatNoMatFit"] = HistUtil.new_hist(name="UpMatNoMatFit",label="Fit",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
-        # MC
-        h["UpMatMC"] = HistUtil.new_hist(name="UpMatMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (All)")
-        h["UpMatTgtMC"] = HistUtil.new_hist(name="UpMatTgtMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (Target)")
-        h["UpMatNoMatMC"] = HistUtil.new_hist(name="UpMatNoMatMC",label="MC",bins=nUpMatBins, range=upMatRange, xlabel="$\\Delta$ Momentum (MeV)",title=self.PDGName+" Upstream Material $\\Delta$ P at "+self.CompName+" (No Material)")
-        # Resolution
-        h["UpMomRes"] = HistUtil.new_hist(name="UpMomRes",label="All",bins=nMomResBins, range=momResRange, xlabel="Reco-MC Momentum (MeV)",title=self.PDGName+" Upstream Momentum Resolution at "+self.CompName)
-        h["DnMomRes"] = HistUtil.new_hist(name="DnMomRes",label="All",bins=nMomResBins, range=momResRange, xlabel="Reco-MC Momentum (MeV)",title=self.PDGName+" Downstream Momentum Resolution at "+self.CompName)
-        # Pull
-        h["UpMomPull"] = HistUtil.new_hist(name="UpMomPull",label="All",bins=nMomPullBins, range=momPullRange, xlabel="(Reco-MC)/$\\sigma_{P}$",title=self.PDGName+" Upstream Momentum Pull at "+self.CompName)
-        h["DnMomPull"] = HistUtil.new_hist(name="DnMomPull",label="All",bins=nMomPullBins, range=momPullRange, xlabel="(Reco-MC)/$\\sigma_{P}$",title=self.PDGName+" Downstream Momentum Pull at "+self.CompName)
-
-        # Time differences
-        h["DnDeltaTime"] = HistUtil.new_hist(name="DeltaTime",label="Upstream",bins=nDeltaTimeBins, range=deltaTimeRange, xlabel="Downstream - Upstream time (ns)",title=self.PDGName+" $\\Delta$ Time at "+self.CompName)
-        h["UpDeltaTime"] = HistUtil.new_hist(name="DeltaTime",label="Downstream",bins=nDeltaTimeBins, range=deltaTimeRange, xlabel="Downstream - Upstream time (ns)",title=self.PDGName+" $\\Delta$ Time at "+self.CompName)
+    @classmethod
+    def Load(cls,savefile,pdg=11,sid=None,momrange=None):
+        # create from a file written by Write.  pdg, sid and momrange are only used for booking:
+        # titles and contents come from the file
+        if sid is None:
+            sid = SID.TT_Front()
+        hr = cls(momrange,pdg,sid)
+        hr.Read(savefile)
+        return hr
 
     def Print(self):
         print("HistReflections, nhits =",self.MinNHits,"Mom Range",self.MomRange,"Comparison at",self.CompName,"PDG",self.PDGName)
@@ -325,5 +298,101 @@ class HistReflections(object):
 
     def Write(self,savefile):
         with h5py.File(savefile, 'w') as hdf5file:
+            hdf5file.attrs["HistReflectionsVersion"] = self.Version
             for h in self.H.values():
                 HistUtil.save_hist(h,hdf5file)
+        self.SaveFile = savefile
+
+    def Read(self,savefile):
+        # replace the histograms with those in savefile.  Histograms missing from the file
+        # (made before they were added) are left empty, and skipped when plotting
+        with h5py.File(savefile, 'r') as hdf5file:
+            version = int(hdf5file.attrs.get("HistReflectionsVersion",1))
+        self.Missing = set()
+        for key,(name,label,*_) in self.Defs.items():
+            try:
+                self.H[key] = HistUtil.load_hist(name=name,label=label,file=savefile)
+            except KeyError:
+                self.H[key].reset()
+                self.Missing.add(key)
+        if self.Missing:
+            print("Histograms not in",savefile,"(rerun HistReflections to make them):",", ".join(sorted(self.Missing)))
+        # version 1 files have the DeltaTime labels swapped: swap the contents back
+        if version < 2 and not {"UpDeltaTime","DnDeltaTime"} & self.Missing:
+            up, dn = self.H["UpDeltaTime"].view(), self.H["DnDeltaTime"].view()
+            up[:], dn[:] = dn.copy(), up.copy()
+        self.SaveFile = savefile
+
+    # plotting
+    def plotPanels(self,panels,legloc="upper right",size=5):
+        # make a figure with 1 panel (axis) for each list of histogram keys, overlaying those histograms
+        fig, axs = plt.subplots(1,len(panels),layout='constrained',figsize=(size*len(panels),size))
+        axs = np.atleast_1d(axs)
+        for ax,keys in zip(axs,panels):
+            present = [key for key in keys if key not in self.Missing]
+            for key in present:
+                HistUtil.plot(self.H[key],ax)
+            if present:
+                ax.legend(loc=legloc)
+            else:
+                ax.text(0.5,0.5,", ".join(keys)+"\nnot in file",transform=ax.transAxes,ha="center",va="center")
+        return fig, axs
+
+    def fitPanel(self,key,ax,fitobj,legloc="upper right"):
+        # fit histogram 'key' and draw the result on ax
+        h = self.H[key]
+        if key in self.Missing or HistUtil.integral(h) <= 0:
+            return None
+        try:
+            result = HistUtil.fit(h,fitobj,subplot=ax)
+        except (RuntimeError,ValueError) as err:
+            print(fitobj.name(),"fit of",key,"failed:",err)
+            return None
+        ax.legend(loc=legloc)
+        return result
+
+    def PlotQuality(self):
+        self.plotPanels([[ud+var for ud in ["Up","Dn"]] for var in ["NHits","NStraws","FitCon","TQ"]])
+
+    def PlotIntersections(self):
+        self.plotPanels([["NIPA","NST"],["NIPATgt","NSTTgt"]])
+
+    def PlotMomentum(self):
+        self.plotPanels([[ud+sel+"Mom" for sel in ["","Tgt","NoMat"]] for ud in ["Up","Dn"]])
+
+    def PlotDeltaMomentum(self):
+        self.plotPanels([[ud+"Delta"+sel+"Mom" for sel in ["","Tgt","NoMat"]] for ud in ["Up","Dn"]])
+
+    def PlotMomRes(self):
+        # Crystal Ball fits; the upstream tail is on the opposite side
+        fig, (up,dn) = self.plotPanels([["UpMomRes"],["DnMomRes"]])
+        self.fitPanel("UpMomRes",up,FitFunctions.CrystalBall(reverse=True))
+        self.fitPanel("DnMomRes",dn,FitFunctions.CrystalBall())
+
+    def PlotMomPull(self):
+        # momentum pull ((reco-MC)/fit error) at the comparison surface, with DSCB fits
+        fig, axs = self.plotPanels([["UpMomPull"],["DnMomPull"]],legloc="upper left")
+        for key,ax in zip(["UpMomPull","DnMomPull"],axs):
+            self.fitPanel(key,ax,FitFunctions.DSCB(),legloc="upper left")
+
+    def PlotUpstreamMat(self):
+        self.plotPanels([["UpMat"+sel+comp for comp in ["UpExtrap","DnExtrap","Fit","MC"]] for sel in ["","Tgt","NoMat"]],legloc="upper left")
+
+    def PlotTime(self):
+        self.plotPanels([["UpDeltaTime","DnDeltaTime"]])
+
+    def plotMethods(self):
+        return [m for m in dir(self) if m.startswith("Plot") and m != "PlotAll" and callable(getattr(self,m))]
+
+    def PlotAll(self):
+        for method in self.plotMethods():
+            getattr(self,method)()
+
+    def SavePlots(self,rootdir,dirname=None):
+        # save the output of all Plot* functions as .png files in rootdir/dirname.
+        # dirname defaults to the name of the histogram file, without extension
+        if dirname is None:
+            if self.SaveFile is None:
+                raise ValueError("SavePlots: no histogram file read or written; provide dirname")
+            dirname = os.path.splitext(os.path.basename(self.SaveFile))[0]
+        return HistUtil.save_plots(self,rootdir,dirname)

@@ -279,7 +279,7 @@ class HistRefMat(object):
             pur = np.where(shit+smiss > 0,shit/(shit+smiss),np.nan)
         return cuts,eff,pur
 
-    # plotting (modeled on PlotReflections)
+    # plotting (modeled on the original PlotReflections)
     def plotSet(self,names,legloc="upper right"):
         fig, axs = plt.subplots(1,len(names),layout='constrained',figsize=(5*len(names),5))
         axs = np.atleast_1d(axs)
